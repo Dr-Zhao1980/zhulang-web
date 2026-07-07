@@ -1,0 +1,10 @@
+import request from './request'
+
+export const login = (username: string, password: string) =>
+  request.post('/auth/login', { username, password })
+
+export const logout = () => request.post('/auth/logout')
+
+export const getMe = () => request.get('/auth/me')
+
+export const getMenus = () => request.get('/menus/current')

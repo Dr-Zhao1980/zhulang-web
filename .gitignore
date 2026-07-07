@@ -1,0 +1,22 @@
+# Build
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# Runtime data
+data/
+logs/
+backend/data/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.local
