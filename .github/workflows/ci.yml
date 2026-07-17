@@ -9,6 +9,47 @@ permissions:
   contents: read
 
 jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate launcher and deployment scripts
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          bash scripts/start.sh --help >/dev/null
+          bash scripts/start.sh </dev/null | grep -q 'WSL 一键控制台'
+          bash scripts/start.sh deploy --dry-run | grep -q '\[DRY-RUN\]'
+          bash scripts/one-click-deploy.sh --help >/dev/null
+          if bash scripts/start.sh definitely-unknown >/dev/null 2>&1; then
+            echo 'unknown launcher command unexpectedly succeeded' >&2
+            exit 1
+          fi
+          if bash scripts/start.sh --public-url --skip-test deploy --dry-run >/dev/null 2>&1; then
+            echo 'missing public URL unexpectedly succeeded' >&2
+            exit 1
+          fi
+          if bash scripts/start.sh normal unexpected-argument --dry-run >/dev/null 2>&1; then
+            echo 'extra launcher argument unexpectedly succeeded' >&2
+            exit 1
+          fi
+          if bash scripts/start.sh deploy --public-url http://localhost:8090 --dry-run >/dev/null 2>&1; then
+            echo 'non-HTTPS public URL unexpectedly succeeded' >&2
+            exit 1
+          fi
+          bash -c '
+            source scripts/zhulang.sh
+            require_wsl_systemd() { return 0; }
+            require_sudo() { return 0; }
+            cpolar_configured() { return 0; }
+            one_click_args() { return 9; }
+            show_urls() { echo unexpected-url-output; }
+            set +e
+            direct_output="$(run_production normal 2>&1)"; direct_rc=$?
+            menu_output="$(menu_action run_production normal 2>&1)"; menu_rc=$?
+            [[ "$direct_rc" -eq 9 && "$direct_output" != *unexpected-url-output* ]]
+            [[ "$menu_rc" -eq 0 && "$menu_output" == *"操作失败（退出码 9）"* && "$menu_output" != *unexpected-url-output* ]]
+          '
+
   backend:
     runs-on: ubuntu-latest
     steps:

@@ -79,6 +79,16 @@ ensure_dirs() {
     "$ROOT/config" "$ROOT/data/pmail/config" "$RUNTIME_DIR"
 }
 
+ensure_writable_log() {
+  local file="$1"
+  if [[ -e "$file" && ! -w "$file" ]]; then
+    warn "日志文件不属于当前 WSL 用户，正在修复权限: $file"
+    sudo chown "$(id -u):$(id -g)" "$file"
+  fi
+  touch "$file"
+  chmod 0644 "$file"
+}
+
 detect_public_ip() {
   local ip
   ip=$(curl -sf --max-time 3 ifconfig.me 2>/dev/null || curl -sf --max-time 3 icanhazip.com 2>/dev/null || true)
@@ -162,12 +172,21 @@ check_cmd() {
   command -v "$1" >/dev/null 2>&1
 }
 
+check_native_cmd() {
+  local path
+  path="$(command -v "$1" 2>/dev/null || true)"
+  [[ -n "$path" && "$path" != /mnt/* && "$path" != *.exe ]]
+}
+
 cmd_install_deps() {
   info "检查系统依赖..."
   local missing=()
-  for cmd in java mvn node npm curl; do
+  for cmd in java mvn node curl; do
     check_cmd "$cmd" || missing+=("$cmd")
   done
+  # WSL 可能把 Windows npm 暴露到 PATH。它不能可靠处理 Linux/UNC 项目路径，
+  # 因此必须明确要求原生 Linux npm。
+  check_native_cmd npm || missing+=("npm")
 
   if ! check_cmd mysql && ! check_cmd mariadb; then
     missing+=("mariadb-server")
@@ -298,6 +317,14 @@ cmd_build() {
   ok "前端产物: $ROOT/frontend/dist/"
 }
 
+cmd_rebuild() {
+  info "清理旧构建产物并重新构建..."
+  rm -rf "$ROOT/backend/target" "$ROOT/frontend/dist"
+  rm -f "$ROOT/frontend"/*.tsbuildinfo
+  cmd_build
+  ok "前后端已完成干净重建"
+}
+
 # ---------- 服务启停 ----------
 
 systemd_backend_installed() {
@@ -349,7 +376,8 @@ start_backend() {
   local spring_opts=""
 
   if [[ "$mode" == "debug" ]]; then
-    java_opts="$java_opts -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+    # JDWP 可执行任意调试代码，只允许 WSL 本机访问，绝不能绑定 0.0.0.0。
+    java_opts="$java_opts -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005"
     spring_opts="-Dlogging.level.cn.shu.zhulang=DEBUG -Dmybatis-plus.configuration.log-impl=org.apache.ibatis.logging.stdout.StdOutImpl"
     info "Debug 模式: JDWP 端口 5005"
   fi
@@ -366,6 +394,7 @@ start_backend() {
   fi
 
   info "后台启动后端 (端口 ${BACKEND_PORT})..."
+  ensure_writable_log "$LOG_BACKEND"
   export ZHULANG_PUBLIC_URL="${ZHULANG_PUBLIC_URL:-http://localhost:${FRONTEND_PORT}}"
   [[ -f "$MAIL_ENV_FILE" ]] && set -a && source "$MAIL_ENV_FILE" && set +a
   nohup env DEBUG=false ZHULANG_PUBLIC_URL="$ZHULANG_PUBLIC_URL" \
@@ -412,6 +441,7 @@ start_frontend() {
   fi
 
   info "后台启动前端 (端口 ${FRONTEND_PORT}, 模式: ${mode})..."
+  ensure_writable_log "$LOG_FRONTEND"
   if [[ "$mode" == "prod" ]]; then
     [[ -d dist ]] || { info "dist 不存在，开始构建..."; npm run build; }
     nohup node node_modules/vite/bin/vite.js preview --host 0.0.0.0 --port "$FRONTEND_PORT" \
@@ -445,14 +475,14 @@ cmd_start() {
 
   cmd_verify_db || true
   cmd_status
-  print_access_info
+  print_access_info "$mode"
 }
 
 cmd_stop() {
-  info "停止逐浪平台服务..."
+  info "停止逐浪后端与 Vite 进程..."
   stop_frontend
   stop_backend
-  ok "所有服务已停止"
+  ok "后端与 Vite 已停止（共享 Nginx/MariaDB 不受影响）"
 }
 
 start_mail() {
@@ -535,22 +565,25 @@ cmd_status() {
     echo -e "  后端 API:   ${RED}未运行${NC} (:${BACKEND_PORT})"
   fi
 
-  # 前端
+  # 生产入口
   if [[ -f /etc/nginx/conf.d/zhulang.conf ]] && systemctl is-active nginx >/dev/null 2>&1; then
     if http_ok "http://localhost:${NGINX_PORT}/"; then
-      echo -e "  前端网站:   ${GREEN}运行中${NC} (Nginx :${NGINX_PORT})"
+      echo -e "  生产入口:   ${GREEN}运行中${NC} (Nginx :${NGINX_PORT})"
     else
-      echo -e "  前端网站:   ${YELLOW}Nginx 已启动但页面不可用${NC} (:${NGINX_PORT})"
-    fi
-  elif is_pid_running "$PID_FRONTEND"; then
-    local fp; fp=$(cat "$PID_FRONTEND")
-    if http_ok "http://localhost:${FRONTEND_PORT}/"; then
-      echo -e "  前端网站:   ${GREEN}运行中${NC} (PID $fp, :${FRONTEND_PORT})"
-    else
-      echo -e "  前端网站:   ${YELLOW}启动中${NC} (PID $fp, :${FRONTEND_PORT})"
+      echo -e "  生产入口:   ${YELLOW}Nginx 已启动但页面不可用${NC} (:${NGINX_PORT})"
     fi
   else
-    echo -e "  前端网站:   ${RED}未运行${NC} (:${FRONTEND_PORT})"
+    echo -e "  生产入口:   ${RED}未运行${NC} (:${NGINX_PORT})"
+  fi
+
+  # Debug/Vite 入口和生产 Nginx 可以同时存在，必须分别展示。
+  if is_pid_running "$PID_FRONTEND"; then
+    local fp; fp=$(cat "$PID_FRONTEND")
+    if http_ok "http://localhost:${FRONTEND_PORT}/"; then
+      echo -e "  Debug 前端: ${GREEN}运行中${NC} (PID $fp, :${FRONTEND_PORT})"
+    else
+      echo -e "  Debug 前端: ${YELLOW}启动中${NC} (PID $fp, :${FRONTEND_PORT})"
+    fi
   fi
 
   # 表数量
@@ -563,8 +596,12 @@ cmd_status() {
 }
 
 print_access_info() {
+  local mode="${1:-prod}"
   local pub="${ZHULANG_PUBLIC_URL:-http://localhost:${FRONTEND_PORT}}"
-  if [[ -f /etc/nginx/conf.d/zhulang.conf ]]; then
+  if [[ "$mode" == "debug" ]]; then
+    echo "  Debug 前端: http://localhost:${FRONTEND_PORT}"
+    echo "  JDWP 调试:  localhost:5005"
+  elif [[ -f /etc/nginx/conf.d/zhulang.conf ]]; then
     echo "  本机前端:  http://localhost:${NGINX_PORT}"
   else
     echo "  本机前端:  http://localhost:${FRONTEND_PORT}"
@@ -578,7 +615,7 @@ print_access_info() {
   echo "  日志:  tail -f logs/backend.log"
   echo "         tail -f logs/frontend.log"
   echo ""
-  echo "  管理:  bash scripts/deploy.sh status|stop|restart|debug"
+  echo "  管理:  bash scripts/start.sh status|stop|restart|debug"
   echo "=========================================="
 }
 
@@ -687,9 +724,9 @@ usage() {
 命令:
   init          完整初始化（安装依赖 + 建库 + 构建 + 启动 + 测试）
   start         后台启动全部服务（IDE 关闭后仍运行）          [默认]
-  stop          停止全部服务
+  stop          停止后端与 Vite（保留共享 Nginx/MariaDB）
   restart       重启全部服务
-  debug         Debug 模式启动（JDWP:5005 + 详细日志）
+  debug         Debug 模式启动（JDWP 仅 127.0.0.1:5005 + 详细日志）
   status        查看服务运行状态
   kill-ports    杀死占用 8080/5173 端口的进程
   init-db       安装/启动 MariaDB 并创建数据库
@@ -699,6 +736,7 @@ usage() {
   db-export     一键导出数据库归档（gzip，保留最近10份）
   db-import     从归档文件恢复数据库
   build         构建前后端
+  rebuild       清理 target/dist 后重新构建
   install-deps  安装系统依赖 (Java/Maven/Node/MariaDB)
   logs [b|f]    查看日志 (backend/frontend/all)
   test          运行 API 联调测试
@@ -712,6 +750,7 @@ usage() {
   bash scripts/deploy.sh restart       # 重启
   bash scripts/deploy.sh kill-ports    # 释放端口
   bash scripts/deploy.sh status        # 查看状态
+  bash scripts/deploy.sh rebuild       # 干净重建
   bash scripts/deploy.sh db-export     # 导出数据库归档
   bash scripts/deploy.sh db-import data/archives/zhulang_xxx.sql.gz
 
@@ -733,7 +772,7 @@ main() {
     start|up)     cmd_start prod ;;
     stop|down)    cmd_stop ;;
     restart)      cmd_restart "${1:-prod}" ;;
-    debug)        cmd_start debug ;;
+    debug|dev)    cmd_start debug ;;
     status|ps)    ensure_dirs; cmd_status ;;
     kill-ports|kill) cmd_kill_ports ;;
   init-db|db)   cmd_init_db ;;
@@ -743,6 +782,7 @@ main() {
     db-export)    bash "$ROOT/scripts/db-export.sh" "${1:-}" ;;
     db-import)    bash "$ROOT/scripts/db-import.sh" "${1:?请指定归档文件}" ;;
     build)        cmd_build ;;
+    rebuild|clean-build) cmd_rebuild ;;
     install-deps) cmd_install_deps ;;
     logs)         cmd_logs "${1:-all}" ;;
     test)         cmd_test ;;

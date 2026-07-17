@@ -5,7 +5,7 @@
 首次部署后执行：
 
 ```bash
-bash scripts/one-click-deploy.sh
+bash scripts/start.sh deploy
 chmod 600 docs/Root管理员账号.md
 ```
 

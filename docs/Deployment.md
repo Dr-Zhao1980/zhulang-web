@@ -55,48 +55,56 @@ bash scripts/deploy.sh db-import data/archives/zhulang_YYYYMMDD_HHMMSS.sql.gz
 
 ## 3. 构建与启动
 
-### 3.1 一键收口部署脚本（推荐）
+### 3.1 WSL 一键控制台（推荐）
 
-推荐优先使用 `scripts/one-click-deploy.sh`。它会在底层调用/复用 `deploy.sh`，并额外完成公网调试最容易漏掉的收尾工作：
+推荐优先使用 `scripts/start.sh`。无参数时显示交互菜单，带子命令时可以在终端或自动化脚本中直接使用：
 
-- 自动识别当前 cpolar HTTPS 隧道地址；
+```bash
+cd /path/to/zhulang
+
+bash scripts/start.sh                         # 交互菜单
+bash scripts/start.sh normal                  # 快速生产启动 + cpolar
+bash scripts/start.sh deploy --install-deps   # 首次完整部署
+bash scripts/start.sh rebuild                 # 干净重建并部署
+bash scripts/start.sh restart                 # 重启并刷新免费域名
+bash scripts/start.sh debug                   # Vite + 本地 JDWP
+bash scripts/start.sh status                  # 状态与所有 URL
+bash scripts/start.sh logs backend --follow   # 后端日志
+```
+
+统一控制台会编排 `deploy.sh`、`one-click-deploy.sh` 和 `cpolar-service.sh`，完成：
+
+- 检查 WSL systemd 与原生 Linux 工具；
+- 启动或接管 cpolar 单实例，并等待当前 HTTPS 地址真实可访问；
 - 更新 `config/zhulang.env` 中的 `ZHULANG_PUBLIC_URL` / `ZHULANG_PUBLIC_HOST`；
-- 构建前后端；
+- 按 normal/deploy/rebuild 模式复用、构建或干净重建前后端；
 - 刷新 systemd 后端服务与 Nginx 统一入口；
 - 重启服务；
 - 同步数据库中已有二维码的扫码 URL；
 - 写入 `docs/Root管理员账号.md`；
 - 运行 API 联调测试和公网 CORS 验证。
 
+公网模式在拿不到可访问的新域名时会返回失败，不会用可能过期的旧域名冒充成功。完整模式、Debug 安全边界、日志和数据库命令见 [一键启动与WSL穿透指南.md](一键启动与WSL穿透指南.md)。
+
+`scripts/one-click-deploy.sh` 仍作为底层非交互部署器保留。需要直接调用时，使用 `--with-cpolar` 才会主动启动和等待隧道：
+
 ```bash
-cd /path/to/zhulang
-
-# 日常推荐，一条命令完成部署收口
-bash scripts/one-click-deploy.sh
-
-# 首次新机器部署，如缺 Java/Maven/Node/MariaDB/Nginx
-bash scripts/one-click-deploy.sh --install-deps
-
-# cpolar 自动识别失败时，手动指定终端 Forwarding 中的 HTTPS 地址
-bash scripts/one-click-deploy.sh --public-url https://xxxx.r30.cpolar.top
-
-# 只想部署、不跑联调测试
-bash scripts/one-click-deploy.sh --skip-test
+bash scripts/one-click-deploy.sh --with-cpolar
+bash scripts/one-click-deploy.sh --with-cpolar --clean-build
+bash scripts/one-click-deploy.sh --with-cpolar --skip-build --skip-runtime-install --skip-test
 ```
-
-> cpolar 免费版每次重启可能换域名。换域名后请重新运行 `bash scripts/one-click-deploy.sh`，否则新生成或数据库中保存的二维码扫码地址可能还指向旧域名。
 
 #### cpolar 低功耗单实例运行
 
 不要长期在 Cursor/终端中执行 `cpolar http 8090`。项目提供受 systemd 管理的前台服务模板，并设置 50% 单核 CPU 与 256MB 内存上限：
 
 ```bash
-bash scripts/cpolar-service.sh install
-bash scripts/cpolar-service.sh status
-bash scripts/cpolar-service.sh logs
+bash scripts/start.sh tunnel install
+bash scripts/start.sh tunnel status
+bash scripts/start.sh tunnel logs
 ```
 
-安装命令会停止遗留的手工 cpolar 进程，只保留一个开机自启实例，并关闭不需要的 9200 管理面板。隧道仍指向 Nginx 的统一端口 `8090`。服务重启后再运行一次 `one-click-deploy.sh`，同步新的免费域名。
+安装、启动或重启命令会清理遗留的手工 cpolar 进程，只保留一个开机自启实例，并关闭不需要的管理面板。隧道仍指向 Nginx 的统一端口 `8090`；控制台会在终端显示经过访问验证的最新域名。
 
 ### 3.2 基础部署脚本
 
@@ -106,8 +114,8 @@ bash scripts/cpolar-service.sh logs
 |------|------|
 | `init` | 首次部署：安装依赖 → 建库 → 构建 → 启动 → 测试 |
 | `start` | 后台启动全部服务（生产模式，前端用 dist 预览） |
-| `debug` | Debug 模式（JDWP 5005 + 详细日志 + 前端 dev） |
-| `stop` | 停止全部服务 |
+| `debug` | Debug 模式（JDWP 仅 `127.0.0.1:5005` + 详细日志 + 前端 dev） |
+| `stop` | 停止后端与 Vite；保留共享 Nginx/MariaDB |
 | `restart` | 重启全部服务 |
 | `status` | 查看数据库/前后端/PID 状态 |
 | `kill-ports` | 杀死占用 8080/5173 的进程 |
@@ -115,6 +123,7 @@ bash scripts/cpolar-service.sh logs
 | `verify-db` | 验证 Flyway 建表结果 |
 | `reset-db` | 重置数据库（需确认） |
 | `build` | 构建前后端 |
+| `rebuild` | 清理 `target/dist` 后重新构建 |
 | `logs [b\|f]` | 实时查看后端/前端日志 |
 | `test` | 运行 API 联调测试 |
 
@@ -174,7 +183,7 @@ cd backend && mvn package -DskipTests
 | 管理员密码 | 首次部署随机生成，仅保存在服务器本机 |
 | 权限范围 | 系统管理、内容管理、装备二维码、活动、线路、财务等全部权限 |
 
-已部署环境以 `config/zhulang.env` 中的 `BOOTSTRAP_ADMIN_PASSWORD` 为准。修改后执行 `bash scripts/deploy.sh restart`，后端会同步新密码。
+已部署环境以 `config/zhulang.env` 中的 `BOOTSTRAP_ADMIN_PASSWORD` 为准。修改后执行 `bash scripts/start.sh restart`，后端会同步新密码。
 
 真实账号文档由部署脚本写入本机 `docs/Root管理员账号.md`（权限 `600`、Git 已忽略）；仓库只提交 [Root管理员账号.example.md](Root管理员账号.example.md)。
 
@@ -285,7 +294,14 @@ curl -o /dev/null -w '%{http_code}' http://localhost:5173/
 | cpolar | `journalctl -u cpolar.service` |
 | 开发/回退前端 | `logs/frontend.log` |
 
-统一查看命令：`bash scripts/deploy.sh logs b`；cpolar 使用 `bash scripts/cpolar-service.sh logs`。
+统一查看命令：
+
+```bash
+bash scripts/start.sh logs backend
+bash scripts/start.sh logs nginx
+bash scripts/start.sh logs cpolar
+bash scripts/start.sh logs all --follow
+```
 
 ## 8. 停止服务
 

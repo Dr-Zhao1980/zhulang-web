@@ -16,31 +16,28 @@
 ### 一键部署
 
 ```bash
-# 推荐：一键收口部署（自动识别 cpolar、同步二维码 URL、构建、重启、测试）
-bash scripts/one-click-deploy.sh
+# 推荐：打开交互式 WSL 控制台
+bash scripts/start.sh
 
-# 首次新机器缺依赖时
-bash scripts/one-click-deploy.sh --install-deps
+# 普通启动：生产服务 + cpolar，已有产物时不重建
+bash scripts/start.sh normal
 
-# cpolar 自动识别失败时可手动指定当前公网地址
-bash scripts/one-click-deploy.sh --public-url https://xxxx.r30.cpolar.top
+# 首次完整部署：构建、Nginx、systemd、cpolar、URL 同步与验收
+bash scripts/start.sh deploy --install-deps
 
-# 后台启动（IDE/终端关闭后仍运行）
-bash scripts/deploy.sh start
+# 清理旧产物后重新构建并部署
+bash scripts/start.sh rebuild
 
 # 其他常用命令
-bash scripts/deploy.sh status      # 查看状态
-bash scripts/deploy.sh restart     # 重启
-bash scripts/deploy.sh debug       # Debug 模式 (JDWP:5005)
-bash scripts/deploy.sh kill-ports  # 释放占用端口
-bash scripts/deploy.sh stop        # 停止
-bash scripts/deploy.sh logs        # 查看日志
-bash scripts/deploy.sh test        # API 联调测试
-bash scripts/deploy.sh db-export   # 导出数据库归档（gzip）
-bash scripts/deploy.sh db-import data/archives/zhulang_xxx.sql.gz  # 从归档恢复
+bash scripts/start.sh status                    # 状态与全部 URL
+bash scripts/start.sh debug                     # Vite + 本地 JDWP
+bash scripts/start.sh logs backend --follow     # 持续查看后端日志
+bash scripts/start.sh restart                   # 重启服务、刷新并同步公网域名
+bash scripts/start.sh db backup                 # 数据库备份
+bash scripts/start.sh stop                      # 停止应用与隧道
 ```
 
-详见 [docs/Deployment.md](docs/Deployment.md)。
+详见 [一键启动与WSL穿透指南.md](docs/一键启动与WSL穿透指南.md) 和 [Deployment.md](docs/Deployment.md)。
 
 当前 RC 验收基线：后端 21 项测试、部署后 19 项 API 冒烟、前端类型检查/生产构建、V1–V11 空库迁移均通过。真实手机摄像头与实体标签打印仍需现场签收，详见验收报告。
 
@@ -48,18 +45,19 @@ bash scripts/deploy.sh db-import data/archives/zhulang_xxx.sql.gz  # 从归档�
 
 | 场景 | 地址 |
 |------|------|
-| **外网访问（推荐）** | http://YOUR_SERVER_IP:8090 |
+| **cpolar 公网入口（推荐）** | 运行 `bash scripts/start.sh urls` 查看当前 HTTPS 域名 |
+| 固定公网 IP 入口 | http://YOUR_SERVER_IP:8090 |
 | 本机生产入口 | http://localhost:8090 |
 | Vite 开发入口 | http://localhost:5173（仅 debug） |
 | 本机后端 API | http://localhost:8080/api |
 
-> 外网访问请在服务器运行 `bash scripts/deploy.sh setup-external 你的公网IP或域名`，并在云安全组开放 TCP 8090。
+> WSL 内网穿透直接运行 `bash scripts/start.sh normal`；只有使用固定公网 IP 直连时，才需运行 `bash scripts/deploy.sh setup-external 你的公网IP或域名` 并在云安全组开放 TCP 8090。
 
 ### 初始账号与三身份注册
 
 - 管理员账号为 `admin`；首次部署会生成强随机密码，并只写入本机、权限为 `600` 的 `docs/Root管理员账号.md`。
 - 仓库仅提供不含凭据的 [Root管理员账号.example.md](docs/Root管理员账号.example.md)，真实账号文档已被 Git 忽略。
-- 已部署环境以 `config/zhulang.env` 中的 `BOOTSTRAP_ADMIN_PASSWORD` 为准；修改后执行 `bash scripts/deploy.sh restart`。
+- 已部署环境以 `config/zhulang.env` 中的 `BOOTSTRAP_ADMIN_PASSWORD` 为准；修改后执行 `bash scripts/start.sh restart`。
 - 首次运行会生成 `config/zhulang.env`（权限 `600`），领队/管理员邀请码保存在该文件中。
 - 普通队员可直接用邮箱和密码注册；领队、管理员从各自入口注册时必须填写对应邀请码。
 - 邮箱验证码发送链路已经具备，但当前默认 `REGISTRATION_REQUIRE_EMAIL_CODE=false`。SMTP 测试通过后再切换为 `true`。
@@ -110,6 +108,7 @@ zhulang/
 | [API.md](docs/API.md) | API 接口文档 |
 | [Database.md](docs/Database.md) | **数据库使用指南**（连接、查询、备份归档） |
 | [Deployment.md](docs/Deployment.md) | 部署指南 |
+| [一键启动与WSL穿透指南.md](docs/一键启动与WSL穿透指南.md) | 交互控制台、运行模式、cpolar 与日志指南 |
 | [DevelopmentGuide.md](docs/DevelopmentGuide.md) | 开发规范与流程 |
 | [装备租赁V1验收报告.md](docs/装备租赁V1验收报告.md) | v1 范围、自动化验证与人工签收项 |
 | [性能与低功耗运行报告.md](docs/性能与低功耗运行报告.md) | CPU/内存根因、优化结果与运维命令 |

@@ -25,7 +25,7 @@ stop_unmanaged_instances() {
   [[ -z "$pids" ]] && return 0
   info "停止终端中手工启动的 cpolar: ${pids//$'\n'/ }"
   while read -r pid; do
-    [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+    [[ -n "$pid" ]] && sudo kill "$pid" 2>/dev/null || true
   done <<< "$pids"
   local retries=20
   while [[ "$retries" -gt 0 ]] && pgrep -x cpolar >/dev/null 2>&1; do
@@ -35,9 +35,37 @@ stop_unmanaged_instances() {
   pids="$(pgrep -x cpolar 2>/dev/null || true)"
   if [[ -n "$pids" ]]; then
     while read -r pid; do
-      [[ -n "$pid" ]] && kill -9 "$pid" 2>/dev/null || true
+      [[ -n "$pid" ]] && sudo kill -9 "$pid" 2>/dev/null || true
     done <<< "$pids"
   fi
+}
+
+# 保留 systemd 主进程，只清理用户在其他终端手工启动的重复实例。
+stop_extra_instances() {
+  local main_pid pids extras="" pid
+  main_pid="$(systemctl show -p MainPID --value cpolar.service 2>/dev/null || true)"
+  pids="$(pgrep -x cpolar 2>/dev/null || true)"
+  while read -r pid; do
+    [[ -n "$pid" && "$pid" != "$main_pid" ]] || continue
+    extras+=" $pid"
+    sudo kill "$pid" 2>/dev/null || true
+  done <<< "$pids"
+  [[ -n "$extras" ]] || return 0
+
+  info "停止 systemd 之外的 cpolar 实例:${extras}"
+  local retries=20 alive
+  while [[ "$retries" -gt 0 ]]; do
+    alive=false
+    for pid in $extras; do
+      if sudo kill -0 "$pid" 2>/dev/null; then alive=true; break; fi
+    done
+    [[ "$alive" == false ]] && return 0
+    sleep 0.25
+    retries=$((retries - 1))
+  done
+  for pid in $extras; do
+    sudo kill -0 "$pid" 2>/dev/null && sudo kill -9 "$pid" 2>/dev/null || true
+  done
 }
 
 write_proxy_environment() {
@@ -94,12 +122,18 @@ case "$COMMAND" in
   install)
     install_service
     ;;
-  start|restart)
+  start)
     require_installation
-    sudo systemctl "$COMMAND" cpolar.service
+    sudo systemctl start cpolar.service
+    stop_extra_instances
+    ;;
+  restart)
+    require_installation
+    stop_unmanaged_instances
+    sudo systemctl start cpolar.service
     ;;
   stop)
-    sudo systemctl stop cpolar.service
+    stop_unmanaged_instances
     ;;
   status)
     command -v cpolar >/dev/null 2>&1 && cpolar version || true

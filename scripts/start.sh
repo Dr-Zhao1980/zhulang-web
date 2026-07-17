@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
-# 兼容入口 → 转发到 deploy.sh
-exec "$(dirname "$0")/deploy.sh" start "$@"
+# 推荐入口：无参数时打开交互菜单，带参数时执行对应子命令。
+exec "$(dirname "$0")/zhulang.sh" "$@"
