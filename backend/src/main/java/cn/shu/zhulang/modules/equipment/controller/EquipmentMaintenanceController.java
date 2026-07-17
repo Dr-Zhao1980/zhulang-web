@@ -5,11 +5,13 @@ import cn.shu.zhulang.common.util.SecurityUtils;
 import cn.shu.zhulang.modules.equipment.entity.EquipmentMaintenanceRecord;
 import cn.shu.zhulang.modules.equipment.service.EquipmentMaintenanceService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/equipment/maintenance")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class EquipmentMaintenanceController {
     private final EquipmentMaintenanceService maintenanceService;
 

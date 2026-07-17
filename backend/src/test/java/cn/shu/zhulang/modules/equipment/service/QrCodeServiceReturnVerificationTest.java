@@ -99,7 +99,7 @@ class QrCodeServiceReturnVerificationTest {
     @Test
     void availableEquipmentScanDoesNotIssueReturnVerification() {
         equipment.setStatus("AVAILABLE");
-        Map<String, Object> result = service.scan("qr-token", false, false, 55L, request);
+        Map<String, Object> result = service.scan("qr-token", false, false, true, 55L, request);
 
         assertFalse(result.containsKey("returnVerification"));
         @SuppressWarnings("unchecked")
@@ -112,12 +112,26 @@ class QrCodeServiceReturnVerificationTest {
     }
 
     @Test
+    void adminCanInspectAndBindButCannotReceiveBorrowOrReturnActions() {
+        equipment.setStatus("AVAILABLE");
+
+        Map<String, Object> result = service.scan("qr-token", true, false, false, 1L, request);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> actions = (Map<String, Object>) result.get("actions");
+        assertEquals(Boolean.FALSE, actions.get("canBorrow"));
+        assertEquals(Boolean.FALSE, actions.get("canReturn"));
+        assertEquals(Boolean.TRUE, actions.get("canBind"));
+        assertEquals("admin", result.get("level"));
+    }
+
+    @Test
     void borrowedEquipmentRescanIssuesShortLivedOrderBoundVerification() {
         equipment.setStatus("BORROWED");
         when(rentalOrderItemMapper.selectList(any())).thenReturn(List.of(orderItem));
         when(rentalOrderMapper.selectById(12L)).thenReturn(order);
 
-        Map<String, Object> result = service.scan("qr-token", false, false, 55L, request);
+        Map<String, Object> result = service.scan("qr-token", false, false, true, 55L, request);
 
         @SuppressWarnings("unchecked")
         Map<String, Object> verification = (Map<String, Object>) result.get("returnVerification");
@@ -142,7 +156,7 @@ class QrCodeServiceReturnVerificationTest {
         when(rentalOrderMapper.selectById(12L)).thenReturn(order);
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.directReturn("qr-token", "NORMAL", null, 55L, false));
+                () -> service.directReturn("qr-token", "NORMAL", null, 55L));
 
         assertEquals("请重新扫描当前装备二维码后再归还", error.getMessage());
         verify(scanLogMapper, never()).consumeReturnVerification(anyString(), anyLong(), anyLong(),
@@ -165,7 +179,7 @@ class QrCodeServiceReturnVerificationTest {
                 .thenReturn(1);
 
         Map<String, Object> result = service.directReturn(
-                "qr-token", "NORMAL", "fresh-verification", 55L, false);
+                "qr-token", "NORMAL", "fresh-verification", 55L);
 
         assertSame(equipment, result.get("equipment"));
         assertEquals("AVAILABLE", equipment.getStatus());
@@ -205,7 +219,7 @@ class QrCodeServiceReturnVerificationTest {
                 .thenReturn(0);
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> service.directReturn("qr-token", "NORMAL", "fresh-verification", 55L, false));
+                () -> service.directReturn("qr-token", "NORMAL", "fresh-verification", 55L));
 
         assertTrue(error.getMessage().contains("本次归还未执行"));
         assertEquals("PICKED", orderItem.getStatus());

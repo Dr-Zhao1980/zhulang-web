@@ -6,10 +6,12 @@ function canEnterRoute(auth: ReturnType<typeof useAuthStore>, to: any) {
     const roles = (record.meta?.roles as string[] | undefined) || []
     const permissions = (record.meta?.permissions as string[] | undefined) || []
     const anyPermissions = (record.meta?.anyPermissions as string[] | undefined) || []
+    const equipmentRole = record.meta?.equipmentRole as 'ADMIN' | 'LEADER' | 'MEMBER' | undefined
     const roleOk = roles.length === 0 || roles.some(role => auth.hasRole(role))
     const permissionsOk = permissions.every(code => auth.hasPermission(code))
     const anyPermissionsOk = anyPermissions.length === 0 || auth.hasAnyPermission(anyPermissions)
-    return roleOk && permissionsOk && anyPermissionsOk
+    const equipmentRoleOk = !equipmentRole || auth.equipmentRole === equipmentRole
+    return roleOk && permissionsOk && anyPermissionsOk && equipmentRoleOk
   })
 }
 
@@ -42,48 +44,83 @@ const router = createRouter({
         {
           path: 'equipment',
           component: () => import('@/views/equipment/Layout.vue'),
+          meta: { roles: ['MEMBER', 'LEADER', 'ADMIN'] },
           children: [
             {
               path: '',
               name: 'equipment',
-              component: () => import('@/views/equipment/Dashboard.vue'),
-              meta: {
-                anyPermissions: [
-                  'equipment:read',
-                  'equipment:asset:read',
-                  'equipment:rental:apply',
-                  'equipment:rental:approve',
-                  'equipment:rental:handover',
-                  'equipment:statistics'
-                ]
-              }
+              component: () => import('@/views/equipment/Dashboard.vue')
             },
             {
-              path: 'scanner',
-              name: 'equipment-scanner',
+              path: 'member',
+              name: 'equipment-member',
+              component: () => import('@/views/equipment/MemberWorkspace.vue'),
+              meta: { equipmentRole: 'MEMBER' }
+            },
+            {
+              path: 'member/scanner',
+              name: 'equipment-member-scanner',
               component: () => import('@/views/equipment/Scanner.vue'),
-              meta: { anyPermissions: ['equipment:rental:apply', 'equipment:asset:read', 'equipment:read'] }
+              meta: { equipmentRole: 'MEMBER', permissions: ['equipment:rental:use'] }
             },
             {
-              path: 'assets',
-              name: 'equipment-assets',
+              path: 'leader',
+              name: 'equipment-leader',
+              component: () => import('@/views/equipment/LeaderWorkspace.vue'),
+              meta: { equipmentRole: 'LEADER' }
+            },
+            {
+              path: 'leader/approvals',
+              name: 'equipment-leader-approvals',
+              component: () => import('@/views/equipment/RentalOrders.vue'),
+              meta: { equipmentRole: 'LEADER', permissions: ['equipment:rental:approve'] }
+            },
+            {
+              path: 'leader/orders/:id',
+              name: 'equipment-leader-order-detail',
+              component: () => import('@/views/equipment/RentalOrderDetail.vue'),
+              meta: { equipmentRole: 'LEADER', permissions: ['equipment:rental:approve'] }
+            },
+            {
+              path: 'leader/assets',
+              name: 'equipment-leader-assets',
               component: () => import('@/views/equipment/AssetList.vue'),
-              meta: { anyPermissions: ['equipment:read', 'equipment:asset:read'] }
+              meta: { equipmentRole: 'LEADER', permissions: ['equipment:asset:read'] }
             },
             {
-              path: 'assets/:id',
-              name: 'equipment-asset-detail',
+              path: 'leader/assets/:id',
+              name: 'equipment-leader-asset-detail',
               component: () => import('@/views/equipment/AssetDetail.vue'),
-              meta: { anyPermissions: ['equipment:read', 'equipment:asset:read'] }
+              meta: { equipmentRole: 'LEADER', permissions: ['equipment:asset:read'] }
             },
-            { path: 'qrcodes', name: 'equipment-qrcodes', component: () => import('@/views/equipment/QrCodes.vue'), meta: { anyPermissions: ['equipment:qr', 'equipment:qr:manage'] } },
-            { path: 'rental/apply', redirect: '/equipment/scanner' },
-            { path: 'rental/my', name: 'equipment-rental-my', component: () => import('@/views/equipment/MyRental.vue'), meta: { permissions: ['equipment:rental:apply'] } },
-            { path: 'rental/orders', name: 'equipment-rental-orders', component: () => import('@/views/equipment/RentalOrders.vue'), meta: { permissions: ['equipment:rental:approve'] } },
-            { path: 'rental/orders/:id', name: 'equipment-rental-order-detail', component: () => import('@/views/equipment/RentalOrderDetail.vue'), meta: { anyPermissions: ['equipment:rental:apply', 'equipment:rental:approve'] } },
-            { path: 'inventory', name: 'equipment-inventory', component: () => import('@/views/equipment/InventoryList.vue'), meta: { permissions: ['equipment:inventory'] } },
-            { path: 'maintenance', name: 'equipment-maintenance', component: () => import('@/views/equipment/MaintenanceList.vue'), meta: { permissions: ['equipment:maintenance'] } },
-            { path: 'statistics', name: 'equipment-statistics', component: () => import('@/views/equipment/Statistics.vue'), meta: { permissions: ['equipment:statistics'] } }
+            {
+              path: 'leader/statistics',
+              name: 'equipment-leader-statistics',
+              component: () => import('@/views/equipment/Statistics.vue'),
+              meta: { equipmentRole: 'LEADER', permissions: ['equipment:statistics'] }
+            },
+            {
+              path: 'admin',
+              name: 'equipment-admin',
+              component: () => import('@/views/equipment/AdminWorkspace.vue'),
+              meta: { equipmentRole: 'ADMIN' }
+            },
+            {
+              path: 'admin/assets',
+              name: 'equipment-admin-assets',
+              component: () => import('@/views/equipment/AssetList.vue'),
+              meta: { equipmentRole: 'ADMIN' }
+            },
+            {
+              path: 'admin/assets/:id',
+              name: 'equipment-admin-asset-detail',
+              component: () => import('@/views/equipment/AssetDetail.vue'),
+              meta: { equipmentRole: 'ADMIN' }
+            },
+            { path: 'admin/qrcodes', name: 'equipment-admin-qrcodes', component: () => import('@/views/equipment/QrCodes.vue'), meta: { equipmentRole: 'ADMIN' } },
+            { path: 'admin/inventory', name: 'equipment-admin-inventory', component: () => import('@/views/equipment/InventoryList.vue'), meta: { equipmentRole: 'ADMIN' } },
+            { path: 'admin/maintenance', name: 'equipment-admin-maintenance', component: () => import('@/views/equipment/MaintenanceList.vue'), meta: { equipmentRole: 'ADMIN' } },
+            { path: 'admin/statistics', name: 'equipment-admin-statistics', component: () => import('@/views/equipment/Statistics.vue'), meta: { equipmentRole: 'ADMIN' } }
           ]
         },
         { path: 'finance', name: 'finance', component: () => import('@/views/finance/Index.vue'), meta: { permissions: ['finance:read'] } },

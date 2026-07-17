@@ -269,7 +269,7 @@ bash scripts/deploy.sh restart          # 重启使配置生效
 bash scripts/test-api.sh
 ```
 
-预期输出 19 项全部 PASS。
+预期输出 21 项全部 PASS。
 
 也可手动验证：
 

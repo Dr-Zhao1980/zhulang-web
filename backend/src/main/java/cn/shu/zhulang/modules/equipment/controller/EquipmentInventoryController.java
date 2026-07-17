@@ -5,12 +5,14 @@ import cn.shu.zhulang.common.util.SecurityUtils;
 import cn.shu.zhulang.modules.equipment.entity.EquipmentInventoryTask;
 import cn.shu.zhulang.modules.equipment.service.EquipmentInventoryService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/equipment/inventory")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class EquipmentInventoryController {
     private final EquipmentInventoryService inventoryService;
 

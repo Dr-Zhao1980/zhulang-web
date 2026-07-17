@@ -5,6 +5,7 @@ import cn.shu.zhulang.common.util.SecurityUtils;
 import cn.shu.zhulang.modules.equipment.entity.*;
 import cn.shu.zhulang.modules.equipment.service.EquipmentAssetService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
@@ -16,22 +17,27 @@ public class EquipmentAssetController {
     private final EquipmentAssetService assetService;
 
     @GetMapping("/categories/tree")
+    @PreAuthorize("hasAnyRole('LEADER', 'ADMIN')")
     @RequirePermission("equipment:asset:read")
     public Result<?> categoryTree() { return Result.ok(assetService.categoryTree()); }
 
     @PostMapping("/categories")
+    @PreAuthorize("hasRole('ADMIN')")
     @RequirePermission("equipment:asset:write")
     public Result<?> saveCategory(@RequestBody EquipmentCategory c) { return Result.ok(assetService.saveCategory(c)); }
 
     @GetMapping("/locations")
+    @PreAuthorize("hasAnyRole('LEADER', 'ADMIN')")
     @RequirePermission("equipment:asset:read")
     public Result<?> locations() { return Result.ok(assetService.listLocations()); }
 
     @PostMapping("/locations")
+    @PreAuthorize("hasRole('ADMIN')")
     @RequirePermission("equipment:asset:write")
     public Result<?> saveLocation(@RequestBody EquipmentLocation loc) { return Result.ok(assetService.saveLocation(loc)); }
 
     @GetMapping("/assets")
+    @PreAuthorize("hasAnyRole('LEADER', 'ADMIN')")
     @RequirePermission("equipment:asset:read")
     public Result<?> listAssets(@RequestParam(required=false) Long categoryId,
                                 @RequestParam(required=false) String status,
@@ -42,10 +48,12 @@ public class EquipmentAssetController {
     }
 
     @GetMapping("/assets/{id}")
+    @PreAuthorize("hasAnyRole('LEADER', 'ADMIN')")
     @RequirePermission("equipment:asset:read")
     public Result<?> getAsset(@PathVariable Long id) { return Result.ok(assetService.getAsset(id)); }
 
     @PostMapping("/assets")
+    @PreAuthorize("hasRole('ADMIN')")
     @RequirePermission("equipment:asset:write")
     public Result<?> createAsset(@RequestBody EquipmentItem item,
                                  @RequestParam(defaultValue = "false") boolean autoQr) {
@@ -55,6 +63,7 @@ public class EquipmentAssetController {
     }
 
     @PutMapping("/assets/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @RequirePermission("equipment:asset:write")
     public Result<?> updateAsset(@PathVariable Long id, @RequestBody EquipmentItem item) {
         item.setId(id);
@@ -62,6 +71,7 @@ public class EquipmentAssetController {
     }
 
     @DeleteMapping("/assets/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @RequirePermission("equipment:asset:write")
     public Result<?> deleteAsset(@PathVariable Long id) { assetService.deleteAsset(id); return Result.ok(); }
 }

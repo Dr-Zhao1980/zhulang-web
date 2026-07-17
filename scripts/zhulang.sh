@@ -206,7 +206,7 @@ health_check() {
   for url in \
     "http://localhost:8090/" \
     "http://localhost:8090/api/auth/registration-policy" \
-    "http://localhost:8090/equipment/scanner"; do
+    "http://localhost:8090/equipment/member/scanner"; do
     status="$(http_status "$url" 5)"
     if [[ "$status" == "200" ]]; then ok "$url -> HTTP 200"; else warn "$url -> HTTP $status"; failed=$((failed + 1)); fi
   done
@@ -530,7 +530,7 @@ usage() {
   tunnel <动作>       install/start/restart/stop/status/logs
   build               增量构建，不重启
   clean-build         清理后重新构建，不部署
-  test                运行 19 项 API 验收（会新增登录审计）
+  test                运行 21 项 API 验收（会新增登录审计）
   db <动作>           status/backup/restore <file>/reset
   menu                显式打开交互菜单
   help                查看帮助

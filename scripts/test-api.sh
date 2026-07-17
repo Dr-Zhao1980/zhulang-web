@@ -86,7 +86,8 @@ status, me = request("GET", "/auth/me", token=token)
 check("读取当前用户", status == 200 and me and me.get("code") == 200, f"HTTP {status}")
 
 status, menus = request("GET", "/menus/current", token=token)
-check("按权限读取菜单", status == 200 and len((menus or {}).get("data") or []) > 0, f"HTTP {status}")
+menu_paths = [item.get("path") for item in ((menus or {}).get("data") or [])]
+check("管理员装备菜单进入独立工作台", status == 200 and "/equipment/admin" in menu_paths, f"HTTP {status}")
 
 status, activities = request("GET", "/activities", token=token)
 check("活动列表", status == 200 and activities and activities.get("code") == 200, f"HTTP {status}")
@@ -104,11 +105,17 @@ check("装备默认页容量受限", len(asset_data.get("records") or []) <= 20)
 status, dashboard = request("GET", "/equipment/statistics/dashboard", token=token)
 check("装备统计", status == 200 and "total" in ((dashboard or {}).get("data") or {}), f"HTTP {status}")
 
-status, my_orders = request("GET", "/equipment/rental/orders/my", token=token)
-check("本人借还记录", status == 200 and isinstance((my_orders or {}).get("data"), list), f"HTTP {status}")
+status, _ = request("GET", "/equipment/rental/orders/my", token=token)
+check("管理员不能进入普通队员本人借还接口", status == 403, f"HTTP {status}")
 
 status, all_orders = request("GET", "/equipment/rental/orders", token=token)
 check("管理员借还记录", status == 200 and isinstance((all_orders or {}).get("data"), list), f"HTTP {status}")
+
+status, _ = request("POST", "/equipment/scan/not-a-real-token/borrow", {"purpose": "租赁"}, token=token)
+check("管理员不能代替队员扫码借出", status == 403, f"HTTP {status}")
+
+status, _ = request("POST", "/equipment/scan/not-a-real-token/return", {"verificationToken": "invalid"}, token=token)
+check("管理员不能代替队员扫码归还", status == 403, f"HTTP {status}")
 
 # V1 只允许扫码/序列号直接借还；历史借用与申请入口不得再可写。
 status, _ = request("POST", "/equipment/borrow", {"equipmentId": 1}, token=token)

@@ -29,7 +29,13 @@ onMounted(load)
       </el-descriptions-item>
       <el-descriptions-item label="用途">{{ detail.order.purpose || '-' }}</el-descriptions-item>
       <el-descriptions-item label="创建时间">{{ detail.order.createdAt }}</el-descriptions-item>
-      <el-descriptions-item v-if="detail.order.rejectReason" label="驳回原因">{{ detail.order.rejectReason }}</el-descriptions-item>
+      <el-descriptions-item label="审核状态">
+        <el-tag v-if="detail.order.approvedAt" :type="detail.order.rejectReason ? 'danger' : 'success'">
+          {{ detail.order.rejectReason ? '已标记异常' : '审核通过' }}
+        </el-tag>
+        <el-tag v-else type="warning">待审核</el-tag>
+      </el-descriptions-item>
+      <el-descriptions-item v-if="detail.order.rejectReason" label="异常原因">{{ detail.order.rejectReason }}</el-descriptions-item>
     </el-descriptions>
 
     <h4 class="section-label">装备明细</h4>
@@ -43,7 +49,7 @@ onMounted(load)
     <h4 v-if="detail.approvals?.length" class="section-label">历史操作记录</h4>
     <el-timeline v-if="detail.approvals?.length">
       <el-timeline-item v-for="a in detail.approvals" :key="a.id" :timestamp="a.createdAt">
-        {{ a.action }} — {{ a.comment || '无备注' }}
+        {{ a.action === 'REVIEW_APPROVED' ? '审核通过' : a.action === 'REVIEW_FLAGGED' ? '标记异常' : a.action }} — {{ a.comment || '无备注' }}
       </el-timeline-item>
     </el-timeline>
   </el-card>

@@ -26,13 +26,19 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => user.value?.roles.includes('ADMIN') ?? false)
   const isLeader = computed(() => user.value?.roles.includes('LEADER') ?? false)
   const isMember = computed(() => user.value?.roles.includes('MEMBER') ?? false)
+  const equipmentRole = computed<'ADMIN' | 'LEADER' | 'MEMBER' | null>(() => {
+    if (isAdmin.value) return 'ADMIN'
+    if (isLeader.value) return 'LEADER'
+    if (isMember.value) return 'MEMBER'
+    return null
+  })
   const defaultPath = computed(() => {
     const paths = menus.value.map(menu => menu.path)
     const preferred = isAdmin.value
-      ? ['/admin', '/admin/cms', '/equipment', '/activity', '/member']
+      ? ['/admin', '/equipment/admin', '/admin/cms', '/activity', '/member']
       : isLeader.value
-        ? ['/activity', '/equipment', '/route', '/member']
-        : ['/member', '/activity', '/equipment', '/route']
+        ? ['/activity', '/equipment/leader', '/route', '/member']
+        : ['/member', '/equipment/member', '/activity', '/route']
     return preferred.find(path => paths.includes(path)) || paths[0] || '/member'
   })
 
@@ -84,6 +90,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     isLeader,
     isMember,
+    equipmentRole,
     defaultPath,
     login,
     fetchUser,

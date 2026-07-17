@@ -92,7 +92,7 @@ async function handleBorrow() {
     // 本次扫码/序列号定位只允许完成借出。借出后立即销毁当前定位结果，
     // 并替换浏览器历史，避免用户通过返回键恢复旧扫码上下文后直接归还。
     data.value = null
-    await router.replace({ name: 'equipment-scanner', query: { intent: 'return' } })
+    await router.replace({ name: 'equipment-member-scanner', query: { intent: 'return' } })
     ElMessage({
       type: 'success',
       message: '已完成借出。归还时请重新扫描装备二维码，二维码损坏时可重新输入序列号。',
@@ -106,7 +106,7 @@ async function handleBorrow() {
 async function handleReturn() {
   if (!returnVerificationToken.value) {
     ElMessage.warning(`归还验证已失效，请重新${isSerialMode.value ? '输入当前装备序列号' : '扫描当前装备二维码'}`)
-    await router.replace({ name: 'equipment-scanner', query: { intent: 'return' } })
+    await router.replace({ name: 'equipment-member-scanner', query: { intent: 'return' } })
     return
   }
   await ElMessageBox.confirm(
@@ -190,7 +190,7 @@ watch(() => [route.name, route.params.token, route.params.serial], loadScan)
             type="primary"
             size="large"
             round
-            @click="router.push({ path: '/equipment/qrcodes', query: { token: identifier } })"
+            @click="router.push({ path: '/equipment/admin/qrcodes', query: { token: identifier } })"
           >贴码并绑定实物</el-button>
 
           <div v-if="showPurposePicker" class="purpose-card">
@@ -240,7 +240,12 @@ watch(() => [route.name, route.params.token, route.params.serial], loadScan)
             :closable="false"
             show-icon
           />
-          <el-button v-if="auth.hasPermission('equipment:asset:read')" size="large" round @click="router.push('/equipment/assets')">装备台账</el-button>
+          <el-button
+            v-if="equipment && (auth.isAdmin || auth.isLeader)"
+            size="large"
+            round
+            @click="router.push(auth.isAdmin ? `/equipment/admin/assets/${equipment.id}` : `/equipment/leader/assets/${equipment.id}`)"
+          >查看当前装备台账</el-button>
           <el-alert
             v-if="equipment && !actions.canBorrow && !actions.canReturn"
             title="当前账号或装备状态不支持直接借还，请确认是否已定位到正确装备。"

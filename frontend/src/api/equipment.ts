@@ -84,10 +84,11 @@ export const updateAsset = (id: number, data: object) => request.put(`/equipment
 export const deleteAsset = (id: number) => request.delete(`/equipment/assets/${id}`)
 
 // 扫码借还记录（只读）
-export const listRentalOrders = (status?: string) =>
-  request.get('/equipment/rental/orders', { params: { status } })
-export const myRentalOrders = () => request.get('/equipment/rental/orders/my')
+export const listRentalOrders = (status?: string, reviewStatus?: 'PENDING' | 'REVIEWED') =>
+  request.get('/equipment/rental/orders', { params: { status, reviewStatus } })
 export const getRentalOrder = (id: number) => request.get(`/equipment/rental/orders/${id}`)
+export const reviewRentalOrder = (id: number, data: { decision: 'APPROVE' | 'FLAG'; comment?: string }) =>
+  request.post(`/equipment/rental/orders/${id}/review`, data)
 
 // 维修
 export const listMaintenance = (params?: { equipmentId?: number; status?: string }) =>

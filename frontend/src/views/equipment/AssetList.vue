@@ -22,6 +22,7 @@ const dialogVisible = ref(false)
 const categoryDrawer = ref(false)
 const form = ref({ name: '', brand: '', model: '', spec: '', categoryId: undefined as number | undefined, description: '' })
 const pagination = ref({ page: 1, pageSize: 20, total: 0 })
+const assetBase = computed(() => auth.isAdmin ? '/equipment/admin/assets' : '/equipment/leader/assets')
 
 const flatCategories = computed(() => {
   const result: Array<{ id: number; label: string }> = []
@@ -151,7 +152,7 @@ onMounted(async () => { await loadTree(); await loadAssets() })
             </el-table-column>
             <el-table-column label="操作" width="160">
               <template #default="{ row }">
-                <el-button link type="primary" @click="router.push(`/equipment/assets/${row.id}`)">详情</el-button>
+                <el-button link type="primary" @click="router.push(`${assetBase}/${row.id}`)">详情</el-button>
                 <el-button v-if="auth.hasPermission('equipment:asset:write')" link type="danger" @click="handleDelete(row)">归档</el-button>
               </template>
             </el-table-column>
@@ -169,7 +170,7 @@ onMounted(async () => { await loadTree(); await loadAssets() })
               <div v-if="row.brand">{{ row.brand }} · {{ row.spec || '-' }}</div>
             </div>
             <div class="mobile-card-actions">
-              <el-button size="small" type="primary" plain @click="router.push(`/equipment/assets/${row.id}`)">详情</el-button>
+              <el-button size="small" type="primary" plain @click="router.push(`${assetBase}/${row.id}`)">详情</el-button>
               <el-button v-if="auth.hasPermission('equipment:asset:write')" size="small" type="danger" plain @click="handleDelete(row)">归档</el-button>
             </div>
           </div>

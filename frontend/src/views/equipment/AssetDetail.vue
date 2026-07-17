@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getAsset, updateAsset, statusLabel, statusType } from '@/api/equipment'
 import { useAuthStore } from '@/stores/auth'
@@ -11,6 +11,7 @@ const auth = useAuthStore()
 const asset = ref<any>(null)
 const editing = ref(false)
 const form = ref<any>({})
+const assetListPath = computed(() => auth.isAdmin ? '/equipment/admin/assets' : '/equipment/leader/assets')
 
 async function load() {
   const res: any = await getAsset(Number(route.params.id))
@@ -31,7 +32,7 @@ onMounted(load)
 <template>
   <el-card v-if="asset" class="page-card">
     <div class="page-toolbar">
-      <el-button round @click="router.push('/equipment/assets')">返回</el-button>
+      <el-button round @click="router.push(assetListPath)">返回</el-button>
       <div class="toolbar-actions">
         <el-button v-if="auth.hasPermission('equipment:asset:write') && !editing" type="primary" round @click="editing=true">编辑</el-button>
         <el-button v-if="editing" type="primary" round @click="save">保存</el-button>

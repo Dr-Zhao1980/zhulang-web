@@ -95,8 +95,12 @@ public class AuthService {
         if (permissions.contains("route:read")) {
             menus.add(menu("route", "线路资料库", "/route", "map"));
         }
-        if (permissions.contains("equipment:read") || permissions.contains("equipment:asset:read")) {
-            menus.add(menu("equipment", isMember ? "装备借用" : "装备管理", "/equipment", "box"));
+        if (isAdmin) {
+            menus.add(menu("equipment", "装备管理", "/equipment/admin", "box"));
+        } else if (isLeader) {
+            menus.add(menu("equipment", "装备审批", "/equipment/leader", "box"));
+        } else if (isMember) {
+            menus.add(menu("equipment", "装备借还", "/equipment/member", "box"));
         }
         if (permissions.contains("finance:read")) {
             menus.add(menu("finance", "财务系统", "/finance", "money"));

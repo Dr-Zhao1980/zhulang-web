@@ -9,32 +9,55 @@ const router = useRouter()
 const auth = useAuthStore()
 const { isMobile } = useMobile()
 
+const workspace = computed(() => auth.equipmentRole)
+const workspaceTitle = computed(() => {
+  if (workspace.value === 'ADMIN') return '管理员装备中心'
+  if (workspace.value === 'LEADER') return '领队装备审批'
+  return '队员装备借还'
+})
+const workspaceSubtitle = computed(() => {
+  if (workspace.value === 'ADMIN') return '资产建档 · 一物一码 · 维修盘点 · 数据管理'
+  if (workspace.value === 'LEADER') return '借还审核 · 台账只读 · 运营统计'
+  return '只借出或归还当前扫码/序列号定位的装备'
+})
+
 const tabs = computed(() => {
-  const items = [
-    { path: '/equipment', label: '概览', show: true },
-    { path: '/equipment/scanner', label: '扫码', show: auth.hasPermission('equipment:rental:apply') || auth.hasPermission('equipment:asset:read') || auth.hasPermission('equipment:read') },
-    { path: '/equipment/assets', label: '台账', show: auth.hasPermission('equipment:asset:read') || auth.hasPermission('equipment:read') },
-    { path: '/equipment/rental/my', label: '我的', show: auth.hasPermission('equipment:rental:apply') },
-    { path: '/equipment/rental/orders', label: '记录', show: auth.hasPermission('equipment:rental:approve') },
-    { path: '/equipment/qrcodes', label: '二维码', show: auth.hasPermission('equipment:qr') || auth.hasPermission('equipment:qr:manage') },
-    { path: '/equipment/maintenance', label: '维修', show: auth.hasPermission('equipment:maintenance') },
-    { path: '/equipment/inventory', label: '盘点', show: auth.hasPermission('equipment:inventory') },
-    { path: '/equipment/statistics', label: '统计', show: auth.hasPermission('equipment:statistics') }
+  if (workspace.value === 'ADMIN') return [
+    { path: '/equipment/admin', label: '管理首页' },
+    { path: '/equipment/admin/qrcodes', label: '二维码与编码' },
+    { path: '/equipment/admin/assets', label: '资产管理' },
+    { path: '/equipment/admin/maintenance', label: '维修' },
+    { path: '/equipment/admin/inventory', label: '盘点' },
+    { path: '/equipment/admin/statistics', label: '统计' }
   ]
-  return items.filter(i => i.show)
+  if (workspace.value === 'LEADER') return [
+    { path: '/equipment/leader', label: '审批首页' },
+    { path: '/equipment/leader/approvals', label: '借还审核' },
+    { path: '/equipment/leader/assets', label: '装备查看' },
+    { path: '/equipment/leader/statistics', label: '数据概览' }
+  ]
+  return [
+    { path: '/equipment/member', label: '借出' },
+    { path: '/equipment/member/scanner?intent=return', label: '归还' }
+  ]
 })
 
 function isActive(path: string) {
-  if (path === '/equipment') return route.path === '/equipment'
-  return route.path.startsWith(path)
+  const normalized = path.split('?')[0]
+  if (normalized.endsWith('/admin') || normalized.endsWith('/leader') || normalized.endsWith('/member')) {
+    return route.path === normalized
+  }
+  if (normalized.endsWith('/scanner')) return route.path === normalized
+    && (path.includes('intent=return') ? route.query.intent === 'return' : route.query.intent !== 'return')
+  return route.path.startsWith(normalized)
 }
 </script>
 
 <template>
   <div class="eq-layout">
     <div class="eq-header">
-      <h2>装备租赁</h2>
-      <p v-if="!isMobile" class="sub">一物一码 · 扫码借出 · 序列号兜底 · 归还留痕</p>
+      <h2>{{ workspaceTitle }}</h2>
+      <p v-if="!isMobile" class="sub">{{ workspaceSubtitle }}</p>
     </div>
     <nav class="eq-nav-scroll">
       <a

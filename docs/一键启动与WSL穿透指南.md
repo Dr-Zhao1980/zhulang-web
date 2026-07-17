@@ -176,7 +176,7 @@ bash scripts/start.sh build
 # 清理旧 target/dist 后重新构建，但不部署
 bash scripts/start.sh clean-build
 
-# 19 项 API 验收；会登录管理员并新增一条登录审计记录
+# 21 项 API 验收；会登录管理员并新增一条登录审计记录
 bash scripts/start.sh test
 
 # 数据库

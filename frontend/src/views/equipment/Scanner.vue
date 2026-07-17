@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Camera, Link, Refresh, View } from '@element-plus/icons-vue'
+import { Camera, Link, Refresh } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -222,7 +222,6 @@ onBeforeUnmount(() => {
           @click="startCamera"
         >打开摄像头扫码</el-button>
         <el-button v-else type="warning" :icon="Refresh" @click="stopCamera">停止扫码</el-button>
-        <el-button :icon="View" @click="router.push('/equipment/assets')">查看装备台账</el-button>
       </div>
 
       <el-divider>或手动输入</el-divider>

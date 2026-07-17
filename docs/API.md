@@ -136,11 +136,11 @@ Authorization: Bearer <token>
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| GET | /equipment/categories/tree | equipment:asset:read | 装备分类树 |
-| GET | /equipment/assets?page=1&pageSize=20 | equipment:asset:read | 装备分页列表 |
-| POST | /equipment/assets | equipment:asset:write | 录入装备；状态由服务端初始化 |
-| PUT | /equipment/assets/{id} | equipment:asset:write | 编辑基本信息，不允许改借还状态 |
-| POST | /equipment/qrcodes/batch-generate | equipment:qr | 按品类和数量生成待绑定二维码 |
+| GET | /equipment/categories/tree | 领队/管理员 + equipment:asset:read | 装备分类树 |
+| GET | /equipment/assets?page=1&pageSize=20 | 领队/管理员 + equipment:asset:read | 装备分页列表；领队只读 |
+| POST | /equipment/assets | 仅管理员 + equipment:asset:write | 录入装备；状态由服务端初始化 |
+| PUT | /equipment/assets/{id} | 仅管理员 + equipment:asset:write | 编辑基本信息，不允许改借还状态 |
+| POST | /equipment/qrcodes/batch-generate | 仅管理员 + equipment:qr | 按品类和数量生成待绑定二维码 |
 | GET | /equipment/qrcodes?page=1&pageSize=20 | equipment:qr | 按品类/批次/状态分页查询二维码 |
 | GET | /equipment/qrcodes/batches | equipment:qr | 查询批次和绑定进度 |
 | POST | /equipment/qrcodes/bind-asset | equipment:qr | 原子新建资产并绑定，或绑定已有资产 |
@@ -149,13 +149,15 @@ Authorization: Bearer <token>
 | GET | /equipment/qrcodes/export-batch/{id}/download | equipment:qr | 下载导出文件 |
 | GET | /equipment/scan/{token} | **公开** | 扫码查看装备 |
 | GET | /equipment/scan/serial?code= | **公开** | 用装备序列号定位 |
-| POST | /equipment/scan/{token}/borrow | 认证 | 借出当前二维码绑定的唯一装备 |
-| POST | /equipment/scan/serial/borrow | 认证 | 借出当前序列号对应的唯一装备 |
-| POST | /equipment/scan/{token}/return | 认证 + 一次性定位凭证 | 归还当前装备 |
-| POST | /equipment/scan/serial/return | 认证 + 一次性定位凭证 | 序列号兜底归还 |
-| GET | /equipment/rental/orders/my | 认证 | 本人的借还记录 |
+| POST | /equipment/scan/{token}/borrow | 仅普通队员 + equipment:rental:use | 借出当前二维码绑定的唯一装备 |
+| POST | /equipment/scan/serial/borrow | 仅普通队员 + equipment:rental:use | 借出当前序列号对应的唯一装备 |
+| POST | /equipment/scan/{token}/return | 仅普通队员 + 一次性定位凭证 | 归还本人当前借用的装备 |
+| POST | /equipment/scan/serial/return | 仅普通队员 + 一次性定位凭证 | 序列号兜底归还本人装备 |
+| GET | /equipment/rental/orders | 领队/管理员 + equipment:rental:approve | 查看借还业务记录，可按流转/审核状态过滤 |
+| POST | /equipment/rental/orders/{id}/review | 领队/管理员 + equipment:rental:approve | 审核通过或标记异常；不改变装备流转状态 |
+| GET | /equipment/rental/orders/my | 已关闭 | 普通队员工作台不提供历史记录，只保留借出与归还 |
 
-> v1 已移除旧 `/equipment/borrow`、`/equipment/return` 及交接式出库接口；申请和审批写接口不可用于创建新借用。
+> v1 已移除旧 `/equipment/borrow`、`/equipment/return` 及交接式出库接口；不存在申请借用入口。领队审核是借还后的业务复核，不能代替队员借出、归还，也不能直接修改装备状态。
 
 ---
 

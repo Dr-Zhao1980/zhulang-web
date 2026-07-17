@@ -338,7 +338,7 @@ public class QrCodeService {
 
     // ==================== 扫码溯源（核心流程2） ====================
 
-    public Map<String, Object> scan(String token, boolean isAdmin, boolean isLeader,
+    public Map<String, Object> scan(String token, boolean isAdmin, boolean isLeader, boolean isMember,
                                      Long userId, HttpServletRequest request) {
         if (token == null || token.isBlank()) throw new BusinessException("请先扫码或输入序列号");
         EquipmentQrCode qr = qrMapper.selectOne(
@@ -347,17 +347,18 @@ public class QrCodeService {
         if ("DISABLED".equals(qr.getQrStatus()) || "LOST".equals(qr.getQrStatus())) {
             throw new BusinessException("该二维码已作废");
         }
-        return buildScanData(qr, isAdmin, isLeader, userId, request, "WEB");
+        return buildScanData(qr, isAdmin, isLeader, isMember, userId, request, "WEB");
     }
 
-    public Map<String, Object> scanBySerial(String code, boolean isAdmin, boolean isLeader,
+    public Map<String, Object> scanBySerial(String code, boolean isAdmin, boolean isLeader, boolean isMember,
                                             Long userId, HttpServletRequest request) {
         EquipmentQrCode qr = requireActiveBoundQrBySerial(code);
-        return buildScanData(qr, isAdmin, isLeader, userId, request, "SERIAL");
+        return buildScanData(qr, isAdmin, isLeader, isMember, userId, request, "SERIAL");
     }
 
     private Map<String, Object> buildScanData(EquipmentQrCode qr, boolean isAdmin, boolean isLeader,
-                                              Long userId, HttpServletRequest request, String scanSource) {
+                                              boolean isMember, Long userId, HttpServletRequest request,
+                                              String scanSource) {
         EquipmentItem item = qr.getEquipmentId() != null ? itemMapper.selectById(qr.getEquipmentId()) : null;
         EquipmentCategory category = null;
         if (item != null && item.getCategoryId() != null) {
@@ -366,10 +367,9 @@ public class QrCodeService {
             category = categoryMapper.selectById(qr.getCategoryId());
         }
 
-        boolean manager = isAdmin || isLeader;
         EquipmentRentalOrder returnOrder = null;
-        if (item != null && userId != null && "BORROWED".equals(item.getStatus())) {
-            returnOrder = findActiveBorrowOrder(item.getId(), userId, manager);
+        if (item != null && isMember && userId != null && "BORROWED".equals(item.getStatus())) {
+            returnOrder = findActiveBorrowOrder(item.getId(), userId, false);
         }
         EquipmentScanLog scanLog = recordScan(
                 qr.getQrToken(), qr.getEquipmentId(), userId, request, scanSource, returnOrder);
@@ -377,7 +377,7 @@ public class QrCodeService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("qr", toQrVo(qr));
         data.put("resolvedBy", "SERIAL".equals(scanSource) ? "serial" : "qr");
-        data.put("level", isAdmin ? "admin" : (isLeader ? "leader" : "public"));
+        data.put("level", isAdmin ? "admin" : (isLeader ? "leader" : (isMember ? "member" : "public")));
 
         if (item != null) {
             data.put("equipment", toEquipmentVo(item, category, isAdmin || isLeader));
@@ -399,12 +399,12 @@ public class QrCodeService {
         }
         if (item != null) {
             Map<String, Object> actions = new LinkedHashMap<>();
-            actions.put("canBorrow", userId != null
+            actions.put("canBorrow", isMember && userId != null
                     && "AVAILABLE".equals(item.getStatus())
                     && (item.getRentable() == null || item.getRentable() == 1));
             actions.put("canReturn", returnOrder != null);
             actions.put("returnRequiresFreshScan", true);
-            actions.put("canBind", userId != null && (isAdmin || isLeader));
+            actions.put("canBind", userId != null && isAdmin);
             data.put("actions", actions);
         }
         if (scanLog.getVerificationToken() != null) {
@@ -479,22 +479,22 @@ public class QrCodeService {
 
     @Transactional
     public Map<String, Object> directReturn(String token, String conditionStatus, String verificationToken,
-                                             Long userId, boolean manager) {
+                                             Long userId) {
         EquipmentQrCode qr = requireActiveBoundQr(token);
         return directReturnResolved(qr, conditionStatus, verificationToken,
-                userId, manager, "扫码直接归还", "WEB");
+                userId, "扫码直接归还", "WEB");
     }
 
     @Transactional
     public Map<String, Object> directReturnBySerial(String code, String conditionStatus, String verificationToken,
-                                                     Long userId, boolean manager) {
+                                                     Long userId) {
         EquipmentQrCode qr = requireActiveBoundQrBySerial(code);
         return directReturnResolved(qr, conditionStatus, verificationToken,
-                userId, manager, "序列号直接归还", "SERIAL");
+                userId, "序列号直接归还", "SERIAL");
     }
 
     private Map<String, Object> directReturnResolved(EquipmentQrCode qr, String conditionStatus,
-                                                     String verificationToken, Long userId, boolean manager,
+                                                     String verificationToken, Long userId,
                                                      String actionLabel, String expectedScanSource) {
         EquipmentItem item = itemMapper.selectById(qr.getEquipmentId());
         if (item == null) throw new BusinessException("装备不存在");
@@ -502,9 +502,9 @@ public class QrCodeService {
             throw new BusinessException("当前装备不是借出状态，无法归还");
         }
 
-        EquipmentRentalOrder order = findActiveBorrowOrder(item.getId(), userId, manager);
+        EquipmentRentalOrder order = findActiveBorrowOrder(item.getId(), userId, false);
         if (order == null) {
-            throw new BusinessException(manager ? "未找到该装备的有效借出记录，不能归还" : "未找到你的借用记录，不能归还他人装备");
+            throw new BusinessException("未找到你的借用记录，不能归还他人装备");
         }
 
         LocalDateTime now = LocalDateTime.now();

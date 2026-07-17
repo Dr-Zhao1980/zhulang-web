@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.nio.file.*;
 import java.util.*;
@@ -17,6 +18,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api/equipment/qrcodes")
 @RequiredArgsConstructor
+@PreAuthorize("hasRole('ADMIN')")
 public class EquipmentQrController {
     private final QrCodeService qrCodeService;
 
