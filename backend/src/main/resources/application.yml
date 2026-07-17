@@ -1,16 +1,35 @@
 server:
   port: 8080
+  shutdown: graceful
   servlet:
     context-path: /
+  tomcat:
+    threads:
+      max: 40
+      min-spare: 2
+    max-connections: 200
+    accept-count: 50
+  compression:
+    enabled: true
+    min-response-size: 1KB
 
 spring:
   application:
     name: zhulang-platform
+  jmx:
+    enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   datasource:
-    url: jdbc:mariadb://localhost:3306/zhulang?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: zhulang
-    password: zhulang123
+    url: ${DB_URL:jdbc:mariadb://localhost:3306/zhulang?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USER:zhulang}
+    password: ${DB_PASS:}
     driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 4
+      minimum-idle: 1
+      idle-timeout: 60000
+      max-lifetime: 1800000
   servlet:
     multipart:
       max-file-size: 50MB
@@ -19,6 +38,19 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+          starttls:
+            enable: false
 
 mybatis-plus:
   mapper-locations: classpath:mapper/**/*.xml
@@ -36,14 +68,36 @@ zhulang:
   cors-origins:
     - http://localhost:5173
     - http://127.0.0.1:5173
+  cors-origin-patterns:
+    - http://localhost:*
+    - http://127.0.0.1:*
+    - http://10.*.*.*:*
+    - http://*.cpolar.top
+    - https://*.cpolar.top
+    - http://*.*.cpolar.top
+    - https://*.*.cpolar.top
+    - http://*.r30.cpolar.top
+    - https://*.r30.cpolar.top
+    - http://*.cpolar.cn
+    - https://*.cpolar.cn
+    - http://*.*.cpolar.cn
+    - https://*.*.cpolar.cn
   jwt:
-    secret: zhulang-platform-jwt-secret-key-2026-shu-outdoor-club
+    secret: ${JWT_SECRET:}
     expiration-ms: 86400000
   file:
-    upload-dir: ./data/uploads
-    export-dir: ./data/exports
+    upload-dir: ${ZHULANG_UPLOAD_DIR:../data/uploads}
+    export-dir: ${ZHULANG_EXPORT_DIR:../data/exports}
   qrcode:
     base-url: ${ZHULANG_PUBLIC_URL:http://localhost:5173}/equipment/scan
+  auth:
+    registration:
+      # 当前先启用普通账号密码注册；邮件服务完成配置后可切换为 true。
+      require-email-code: ${REGISTRATION_REQUIRE_EMAIL_CODE:false}
+      leader-invite-code: ${LEADER_INVITE_CODE:}
+      admin-invite-code: ${ADMIN_INVITE_CODE:}
+    bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    bootstrap-admin-email: ${BOOTSTRAP_ADMIN_EMAIL:}
 
 logging:
   level:

@@ -74,6 +74,7 @@ modules/<name>/
 
 ### 2.5 数据库规范
 
+- 连接、查询、备份归档操作见 **[Database.md](Database.md)**
 - 金额字段：`DECIMAL(12,2)`
 - 逻辑删除：`deleted` 字段 + `@TableLogic`
 - 时间字段：`LocalDateTime`，数据库 `DATETIME`

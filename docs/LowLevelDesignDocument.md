@@ -728,21 +728,27 @@ GET    /api/menus/current
 ### 16.2 装备与二维码
 
 ```text
-POST   /api/equipment/items
-GET    /api/equipment/items
-GET    /api/equipment/items/{id}
-PUT    /api/equipment/items/{id}
+POST   /api/equipment/assets
+GET    /api/equipment/assets?page=1&pageSize=20
+GET    /api/equipment/assets/{id}
+PUT    /api/equipment/assets/{id}
+POST   /api/equipment/qrcodes/batch-generate
 POST   /api/equipment/qrcodes/generate
 POST   /api/equipment/qrcodes/bind
 POST   /api/equipment/qrcodes/unbind
 POST   /api/equipment/qrcodes/export-batch
 GET    /api/equipment/qrcodes/export-batch/{id}/download
 GET    /api/equipment/scan/{token}
-POST   /api/equipment/borrow
-POST   /api/equipment/return
+GET    /api/equipment/scan/serial?code=
+POST   /api/equipment/scan/{token}/borrow
+POST   /api/equipment/scan/serial/borrow
+POST   /api/equipment/scan/{token}/return
+POST   /api/equipment/scan/serial/return
 POST   /api/equipment/maintenance
 POST   /api/equipment/inventory
 ```
+
+> 装备租赁 v1 只开放二维码/序列号定位后的单件直接借还。旧通用借还接口、申请审批和交接式出库流程不属于本次上线范围。
 
 ### 16.3 财务系统
 

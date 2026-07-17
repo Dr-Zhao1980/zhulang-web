@@ -28,7 +28,7 @@ Authorization: Bearer <token>
 
 **请求体**:
 ```json
-{ "username": "admin", "password": "admin123" }
+{ "username": "admin", "password": "<ADMIN_INITIAL_PASSWORD>" }
 ```
 
 **响应 data**:
@@ -52,6 +52,29 @@ Authorization: Bearer <token>
 ### GET /menus/current
 
 获取当前用户可见菜单。需认证。
+
+### GET /auth/registration-policy
+
+公开返回当前是否强制邮箱验证码，以及队员/领队/管理员注册入口是否开放。
+
+### POST /auth/register
+
+当前默认账号密码注册请求：
+
+```json
+{
+  "email": "member@example.com",
+  "realName": "张三",
+  "password": "至少8位密码",
+  "roleType": "MEMBER"
+}
+```
+
+`LEADER` 和 `ADMIN` 还必须提供 `invitationCode`。启用邮箱验证后还需提供 `code`。
+
+### POST /auth/send-code
+
+发送注册或密码重置验证码，`purpose` 为 `REGISTER` 或 `RESET_PASSWORD`。
 
 ---
 
@@ -105,6 +128,7 @@ Authorization: Bearer <token>
 | POST | /routes | route:write | 创建线路 |
 | PUT | /routes/{id} | route:write | 更新线路 |
 | DELETE | /routes/{id} | route:write | 删除线路 |
+| POST | /routes/{id}/track | route:write | 上传 GPX/KML/KMZ/GeoJSON 轨迹 |
 
 ---
 
@@ -112,17 +136,26 @@ Authorization: Bearer <token>
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| GET | /equipment/categories | 认证 | 装备分类 |
-| GET | /equipment/items | 认证 | 装备列表 |
-| POST | /equipment/items | equipment:write | 录入装备 |
-| POST | /equipment/qrcodes/generate | equipment:qr | 批量生成二维码 |
-| POST | /equipment/qrcodes/bind | equipment:qr | 绑定二维码 |
+| GET | /equipment/categories/tree | equipment:asset:read | 装备分类树 |
+| GET | /equipment/assets?page=1&pageSize=20 | equipment:asset:read | 装备分页列表 |
+| POST | /equipment/assets | equipment:asset:write | 录入装备；状态由服务端初始化 |
+| PUT | /equipment/assets/{id} | equipment:asset:write | 编辑基本信息，不允许改借还状态 |
+| POST | /equipment/qrcodes/batch-generate | equipment:qr | 按品类和数量生成待绑定二维码 |
+| GET | /equipment/qrcodes?page=1&pageSize=20 | equipment:qr | 按品类/批次/状态分页查询二维码 |
+| GET | /equipment/qrcodes/batches | equipment:qr | 查询批次和绑定进度 |
+| POST | /equipment/qrcodes/bind-asset | equipment:qr | 原子新建资产并绑定，或绑定已有资产 |
 | POST | /equipment/qrcodes/unbind | equipment:qr | 解绑二维码 |
 | POST | /equipment/qrcodes/export-batch | equipment:qr | 批量导出 |
 | GET | /equipment/qrcodes/export-batch/{id}/download | equipment:qr | 下载导出文件 |
 | GET | /equipment/scan/{token} | **公开** | 扫码查看装备 |
-| POST | /equipment/borrow | 认证 | 借用装备 |
-| POST | /equipment/return | 认证 | 归还装备 |
+| GET | /equipment/scan/serial?code= | **公开** | 用装备序列号定位 |
+| POST | /equipment/scan/{token}/borrow | 认证 | 借出当前二维码绑定的唯一装备 |
+| POST | /equipment/scan/serial/borrow | 认证 | 借出当前序列号对应的唯一装备 |
+| POST | /equipment/scan/{token}/return | 认证 + 一次性定位凭证 | 归还当前装备 |
+| POST | /equipment/scan/serial/return | 认证 + 一次性定位凭证 | 序列号兜底归还 |
+| GET | /equipment/rental/orders/my | 认证 | 本人的借还记录 |
+
+> v1 已移除旧 `/equipment/borrow`、`/equipment/return` 及交接式出库接口；申请和审批写接口不可用于创建新借用。
 
 ---
 

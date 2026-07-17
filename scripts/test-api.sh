@@ -1,50 +1,131 @@
 #!/usr/bin/env bash
-# 逐浪一体化平台联调测试脚本
-set -e
+# 逐浪平台部署后只读联调测试；不会创建、借出、归还或删除业务数据。
+set -euo pipefail
 
-python3 << 'PYEOF'
-import json, urllib.request, sys
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$ROOT/config/zhulang.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/config/zhulang.env"
+  set +a
+fi
 
-def req(method, url, data=None, token=None):
-    headers = {'Content-Type': 'application/json'}
+export TEST_API_BASE="${TEST_API_BASE:-http://127.0.0.1:${ZHULANG_NGINX_PORT:-8090}/api}"
+
+python3 <<'PYEOF'
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+base = os.environ["TEST_API_BASE"].rstrip("/")
+
+
+def request(method, path, data=None, token=None):
+    headers = {"Accept": "application/json"}
+    body = None
+    if data is not None:
+        headers["Content-Type"] = "application/json; charset=utf-8"
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
     if token:
-        headers['Authorization'] = f'Bearer {token}'
-    body = json.dumps(data).encode() if data else None
-    r = urllib.request.Request(url, data=body, headers=headers, method=method)
-    with urllib.request.urlopen(r, timeout=10) as resp:
-        return json.loads(resp.read())
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(base + path, data=body, headers=headers, method=method)
+    try:
+        with opener.open(req, timeout=10) as response:
+            raw = response.read().decode("utf-8", errors="replace")
+            return response.status, json.loads(raw) if raw else None
+    except urllib.error.HTTPError as error:
+        raw = error.read().decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(raw) if raw else None
+        except json.JSONDecodeError:
+            payload = None
+        return error.code, payload
 
-BASE = 'http://localhost:8080/api'
+
 passed = 0
 failed = 0
 
-def check(name, ok):
+
+def check(name, condition, detail=""):
     global passed, failed
-    print(f'  [{"PASS" if ok else "FAIL"}] {name}')
+    ok = bool(condition)
+    suffix = f"（{detail}）" if detail and not ok else ""
+    print(f'  [{"PASS" if ok else "FAIL"}] {name}{suffix}')
     if ok:
         passed += 1
     else:
         failed += 1
 
-print('=== 逐浪平台 API 联调测试 ===')
 
-check('CMS 首页', req('GET', f'{BASE}/cms/public/home')['code'] == 200)
+print("=== 逐浪平台部署后只读验收 ===")
 
-login = req('POST', f'{BASE}/auth/login', {'username': 'admin', 'password': 'admin123'})
-token = login['data']['token']
-check('管理员登录', login['code'] == 200)
-check('获取用户信息', req('GET', f'{BASE}/auth/me', token=token)['code'] == 200)
-check('获取菜单', len(req('GET', f'{BASE}/menus/current', token=token)['data']) > 0)
-check('活动列表', req('GET', f'{BASE}/activities', token=token)['code'] == 200)
+status, cms = request("GET", "/cms/public/home")
+check("CMS 首页公开访问", status == 200 and cms and cms.get("code") == 200, f"HTTP {status}")
 
-items = req('GET', f'{BASE}/equipment/items', token=token)
-check('装备二维码生成', req('POST', f'{BASE}/equipment/qrcodes/generate', {'equipmentIds': [items['data'][0]['id']]}, token=token)['code'] == 200)
-check('财务预算', req('POST', f'{BASE}/finance/budgets', {'budget': {'activityId': 1, 'title': '测试'}, 'items': [{'itemName': '交通', 'amount': 100}]}, token=token)['code'] == 200)
+status, policy = request("GET", "/auth/registration-policy")
+check("注册策略公开访问", status == 200 and policy and policy.get("code") == 200, f"HTTP {status}")
 
-session = req('POST', f'{BASE}/mini-helper/sessions', {'activityId': 1, 'name': '测试'}, token=token)
-check('小程序助手', session['code'] == 200)
-check('模板生成', req('POST', f'{BASE}/templates/generate', {'templateCode': 'activity_plan', 'placeholders': {'activity_name': '测试'}}, token=token)['code'] == 200)
+# 安全回归：写操作在业务参数校验之前就必须被 Spring Security 拒绝。
+status, _ = request("POST", "/equipment/scan/not-a-real-token/borrow", {"purpose": "租赁"})
+check("匿名扫码借出被拒绝", status in (401, 403), f"HTTP {status}")
 
-print(f'\n结果: {passed} 通过, {failed} 失败')
+admin_password = os.environ.get("BOOTSTRAP_ADMIN_PASSWORD")
+if not admin_password:
+    raise RuntimeError("缺少 BOOTSTRAP_ADMIN_PASSWORD")
+status, login = request("POST", "/auth/login", {"username": "admin", "password": admin_password})
+token = ((login or {}).get("data") or {}).get("token")
+check("管理员登录", status == 200 and bool(token), f"HTTP {status}")
+if not token:
+    print(f"\n结果: {passed} 通过, {failed} 失败")
+    sys.exit(1)
+
+status, me = request("GET", "/auth/me", token=token)
+check("读取当前用户", status == 200 and me and me.get("code") == 200, f"HTTP {status}")
+
+status, menus = request("GET", "/menus/current", token=token)
+check("按权限读取菜单", status == 200 and len((menus or {}).get("data") or []) > 0, f"HTTP {status}")
+
+status, activities = request("GET", "/activities", token=token)
+check("活动列表", status == 200 and activities and activities.get("code") == 200, f"HTTP {status}")
+
+status, qr_page = request("GET", "/equipment/qrcodes?page=1&pageSize=20", token=token)
+qr_data = (qr_page or {}).get("data") or {}
+check("二维码分页列表", status == 200 and isinstance(qr_data.get("records"), list), f"HTTP {status}")
+check("二维码默认页容量受限", len(qr_data.get("records") or []) <= 20)
+
+status, asset_page = request("GET", "/equipment/assets?page=1&pageSize=20", token=token)
+asset_data = (asset_page or {}).get("data") or {}
+check("装备台账分页列表", status == 200 and isinstance(asset_data.get("records"), list), f"HTTP {status}")
+check("装备默认页容量受限", len(asset_data.get("records") or []) <= 20)
+
+status, dashboard = request("GET", "/equipment/statistics/dashboard", token=token)
+check("装备统计", status == 200 and "total" in ((dashboard or {}).get("data") or {}), f"HTTP {status}")
+
+status, my_orders = request("GET", "/equipment/rental/orders/my", token=token)
+check("本人借还记录", status == 200 and isinstance((my_orders or {}).get("data"), list), f"HTTP {status}")
+
+status, all_orders = request("GET", "/equipment/rental/orders", token=token)
+check("管理员借还记录", status == 200 and isinstance((all_orders or {}).get("data"), list), f"HTTP {status}")
+
+# V1 只允许扫码/序列号直接借还；历史借用与申请入口不得再可写。
+status, _ = request("POST", "/equipment/borrow", {"equipmentId": 1}, token=token)
+check("旧借出接口已移除", status in (404, 405), f"HTTP {status}")
+
+status, _ = request("POST", "/equipment/rental/orders", {"purpose": "租赁"}, token=token)
+check("申请借用接口已关闭", status in (404, 405), f"HTTP {status}")
+
+status, budgets = request("GET", "/finance/budgets?activityId=1", token=token)
+check("财务预算", status == 200 and budgets and budgets.get("code") == 200, f"HTTP {status}")
+
+status, helper = request("GET", "/mini-helper/dashboard?activityId=1", token=token)
+check("小程序助手", status == 200 and helper and helper.get("code") == 200, f"HTTP {status}")
+
+status, templates = request("GET", "/templates", token=token)
+check("文档模板", status == 200 and templates and templates.get("code") == 200, f"HTTP {status}")
+
+print(f"\n结果: {passed} 通过, {failed} 失败")
 sys.exit(0 if failed == 0 else 1)
 PYEOF

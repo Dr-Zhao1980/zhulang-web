@@ -16,8 +16,14 @@
 ### 一键部署
 
 ```bash
-# 首次完整初始化（依赖 + 数据库 + 构建 + 启动 + 测试）
-bash scripts/deploy.sh init
+# 推荐：一键收口部署（自动识别 cpolar、同步二维码 URL、构建、重启、测试）
+bash scripts/one-click-deploy.sh
+
+# 首次新机器缺依赖时
+bash scripts/one-click-deploy.sh --install-deps
+
+# cpolar 自动识别失败时可手动指定当前公网地址
+bash scripts/one-click-deploy.sh --public-url https://xxxx.r30.cpolar.top
 
 # 后台启动（IDE/终端关闭后仍运行）
 bash scripts/deploy.sh start
@@ -30,27 +36,35 @@ bash scripts/deploy.sh kill-ports  # 释放占用端口
 bash scripts/deploy.sh stop        # 停止
 bash scripts/deploy.sh logs        # 查看日志
 bash scripts/deploy.sh test        # API 联调测试
+bash scripts/deploy.sh db-export   # 导出数据库归档（gzip）
+bash scripts/deploy.sh db-import data/archives/zhulang_xxx.sql.gz  # 从归档恢复
 ```
 
 详见 [docs/Deployment.md](docs/Deployment.md)。
+
+当前 RC 验收基线：后端 21 项测试、部署后 19 项 API 冒烟、前端类型检查/生产构建、V1–V11 空库迁移均通过。真实手机摄像头与实体标签打印仍需现场签收，详见验收报告。
 
 ### 访问地址
 
 | 场景 | 地址 |
 |------|------|
-| **外网访问（推荐）** | http://124.223.57.110:8090 |
-| 本机前端 | http://localhost:5173 |
+| **外网访问（推荐）** | http://YOUR_SERVER_IP:8090 |
+| 本机生产入口 | http://localhost:8090 |
+| Vite 开发入口 | http://localhost:5173（仅 debug） |
 | 本机后端 API | http://localhost:8080/api |
 
-> 外网访问需先运行 `bash scripts/deploy.sh setup-external`，并在云安全组开放 TCP 8090。
+> 外网访问请在服务器运行 `bash scripts/deploy.sh setup-external 你的公网IP或域名`，并在云安全组开放 TCP 8090。
 
-### 测试账号
+### 初始账号与三身份注册
 
-| 用户名 | 密码 | 角色 |
-|--------|------|------|
-| admin | admin123 | 管理员 |
-| leader | leader123 | 领队 |
-| member | member123 | 普通用户 |
+- 管理员账号为 `admin`；首次部署会生成强随机密码，并只写入本机、权限为 `600` 的 `docs/Root管理员账号.md`。
+- 仓库仅提供不含凭据的 [Root管理员账号.example.md](docs/Root管理员账号.example.md)，真实账号文档已被 Git 忽略。
+- 已部署环境以 `config/zhulang.env` 中的 `BOOTSTRAP_ADMIN_PASSWORD` 为准；修改后执行 `bash scripts/deploy.sh restart`。
+- 首次运行会生成 `config/zhulang.env`（权限 `600`），领队/管理员邀请码保存在该文件中。
+- 普通队员可直接用邮箱和密码注册；领队、管理员从各自入口注册时必须填写对应邀请码。
+- 邮箱验证码发送链路已经具备，但当前默认 `REGISTRATION_REQUIRE_EMAIL_CODE=false`。SMTP 测试通过后再切换为 `true`。
+- 公开示例领队/队员账号会由数据库迁移禁用，不能用于生产登录。
+- 不得把 `config/zhulang.env` 或真实管理员文档提交到 GitHub。
 
 ## 项目结构
 
@@ -67,9 +81,11 @@ zhulang/
 ## MVP 功能范围
 
 - **官网展示**：首页、逐浪介绍、活动风采、招新页
-- **权限体系**：JWT 登录 + RBAC（普通用户 / 领队 / 管理员）
+- **权限体系**：三身份独立登录/注册入口 + 邀请码隔离 + JWT/RBAC
 - **活动管理**：创建活动、报名、名单查看
-- **装备系统**：装备录入、二维码生成、扫码查看、批量导出
+- **装备租赁系统 v1**：二维码品类批量生成 → 贴码后绑定唯一实物 → 二维码/序列号定位当前装备后直接借出 → 再次定位后归还，以及维修、盘点和统计
+- **线路资料库**：线路信息维护与 GPX/KML/KMZ/GeoJSON 轨迹文件上传
+- **数据库归档**：`db-export` / `db-import` 一键导出导入，详见 [Database.md](docs/Database.md)
 - **财务系统**：活动预算、账单、审核、结算
 - **小程序助手**：助手会话、任务、随机分组、天使主人匹配
 - **模板中心**：占位符模板生成文件
@@ -88,11 +104,15 @@ zhulang/
 
 | 文档 | 说明 |
 |------|------|
-| [LowLevelDesignDocument.md](docs/LowLevelDesignDocument.md) | 系统设计文档（v3.0） |
+| [装备租赁设计文档.md](docs/装备租赁设计文档.md) | 装备租赁系统详细设计 |
+| [二维码与身份系统使用指南.md](docs/二维码与身份系统使用指南.md) | 三身份认证与一物一码操作手册 |
 | [Architecture.md](docs/Architecture.md) | 架构说明 |
 | [API.md](docs/API.md) | API 接口文档 |
+| [Database.md](docs/Database.md) | **数据库使用指南**（连接、查询、备份归档） |
 | [Deployment.md](docs/Deployment.md) | 部署指南 |
 | [DevelopmentGuide.md](docs/DevelopmentGuide.md) | 开发规范与流程 |
+| [装备租赁V1验收报告.md](docs/装备租赁V1验收报告.md) | v1 范围、自动化验证与人工签收项 |
+| [性能与低功耗运行报告.md](docs/性能与低功耗运行报告.md) | CPU/内存根因、优化结果与运维命令 |
 
 ## 开发流程
 

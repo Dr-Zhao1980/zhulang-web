@@ -91,8 +91,17 @@ Flyway 管理 schema 迁移：
 
 | 迁移文件 | 内容 |
 |----------|------|
-| V1__init_schema.sql | 全部表结构 |
-| V2__seed_data.sql | 角色、权限、测试账号、示例数据 |
+| V1__init_schema.sql | 初始表结构 |
+| V2__seed_data.sql | 角色、权限和基础数据 |
+| V3__equipment_rental_system.sql | 装备租赁域扩展 |
+| V4__qr_batch_traceability.sql | 二维码批次与追溯 |
+| V5__auth_email_verification.sql | 邮箱验证码 |
+| V6__mail_system.sql | 邮件系统 |
+| V7__registration_and_route_tracks.sql | 三身份注册与线路轨迹 |
+| V8__disable_demo_users.sql | 禁用公开演示账号 |
+| V9__enforce_one_active_qr_per_asset.sql | 一件装备一个活动二维码 |
+| V10__require_fresh_scan_for_equipment_return.sql | 归还强制重新定位 |
+| V11__disable_seed_admin_without_bootstrap.sql | 禁用固定种子管理员 |
 
 ### 表分组
 

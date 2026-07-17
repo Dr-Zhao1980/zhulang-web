@@ -19,6 +19,8 @@ public class Route {
     private String riskSummary;
     private String meetingPoint;
     private String equipmentSuggestion;
+    private Long trackFileId;
+    private String trackFileName;
     private Integer isPublic;
     private Long createdBy;
     private LocalDateTime createdAt;

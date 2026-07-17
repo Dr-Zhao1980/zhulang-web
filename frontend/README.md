@@ -1,5 +1,14 @@
-# Vue 3 + TypeScript + Vite
+# 逐浪平台前端
 
-This template should help get you started developing with Vue 3 and TypeScript in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+Vue 3 + TypeScript + Vite + Element Plus 前端。业务入口、环境要求和部署命令统一见仓库根目录 [README.md](../README.md)。
 
-Learn more about the recommended Project Setup and IDE Support in the [Vue Docs TypeScript Guide](https://vuejs.org/guide/typescript/overview.html#project-setup).
+```bash
+# 开发
+npm ci
+npm run dev
+
+# 类型检查与生产构建
+npm run build
+```
+
+开发模式的 `/api` 代理到 `http://localhost:8080`；生产环境由 Nginx 在同源 `/api` 下反向代理，前端不保存数据库或 SMTP 密钥。

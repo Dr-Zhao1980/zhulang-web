@@ -8,6 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "zhulang.jwt")
 public class JwtProperties {
-    private String secret = "zhulang-platform-jwt-secret-key-2026-shu-outdoor-club";
+    private String secret = "";
     private long expirationMs = 86400000L;
 }

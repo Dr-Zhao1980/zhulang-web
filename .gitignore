@@ -1,5 +1,6 @@
 # Build
 backend/target/
+backend/runtime/
 frontend/dist/
 frontend/node_modules/
 
@@ -20,3 +21,14 @@ Thumbs.db
 # Env
 .env
 .env.local
+config/*.env
+!config/*.env.example
+
+# 本机生成的管理员凭据（仓库只提交 .example 模板）
+docs/Root管理员账号.md
+
+# Local tooling and temporary files
+.cursor/
+.codex/
+*.bak
+*.orig

@@ -8,6 +8,7 @@ import cn.shu.zhulang.modules.route.service.RouteService;
 import cn.shu.zhulang.security.LoginUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/routes")
@@ -44,4 +45,10 @@ public class RouteController {
     @DeleteMapping("/{id}")
     @RequirePermission("route:write")
     public Result<?> delete(@PathVariable Long id) { routeService.delete(id); return Result.ok(); }
+
+    @PostMapping("/{id}/track")
+    @RequirePermission("route:write")
+    public Result<?> uploadTrack(@PathVariable Long id, @RequestParam("file") MultipartFile file) throws Exception {
+        return Result.ok(routeService.uploadTrack(id, file, SecurityUtils.currentUserId()));
+    }
 }

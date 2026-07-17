@@ -31,6 +31,10 @@ public class SecurityUserDetailsService implements UserDetailsService {
         SysUser user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
                 .eq(SysUser::getUsername, username));
         if (user == null) {
+            user = sysUserMapper.selectOne(new LambdaQueryWrapper<SysUser>()
+                    .eq(SysUser::getEmail, username));
+        }
+        if (user == null) {
             throw new UsernameNotFoundException("用户不存在: " + username);
         }
         List<SysRole> roles = sysRoleMapper.selectRolesByUserId(user.getId());

@@ -12,7 +12,38 @@ cd "$ROOT"
 
 # 加载环境配置
 ENV_FILE="$ROOT/config/zhulang.env"
+MAIL_ENV_FILE="$ROOT/config/mail.env"
+random_secret() {
+  if command -v openssl >/dev/null 2>&1; then openssl rand -hex "${1:-24}"
+  else tr -dc 'A-Za-z0-9' </dev/urandom | head -c "$(( ${1:-24} * 2 ))"
+  fi
+}
+if [[ ! -f "$ENV_FILE" ]]; then
+  umask 077
+  cat > "$ENV_FILE" <<EOF
+# 逐浪平台本机私密配置（自动生成；禁止提交 Git）
+ZHULANG_PUBLIC_URL=http://localhost:8090
+ZHULANG_PUBLIC_HOST=localhost
+ZHULANG_NGINX_PORT=8090
+BACKEND_PORT=8080
+FRONTEND_PORT=5173
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=zhulang
+DB_USER=zhulang
+DB_PASS=$(random_secret 18)
+JWT_SECRET=$(random_secret 32)
+BOOTSTRAP_ADMIN_PASSWORD=$(random_secret 18)
+BOOTSTRAP_ADMIN_EMAIL=admin@example.com
+REGISTRATION_REQUIRE_EMAIL_CODE=false
+LEADER_INVITE_CODE=LD-$(random_secret 10)
+ADMIN_INVITE_CODE=AD-$(random_secret 10)
+EOF
+  chmod 600 "$ENV_FILE"
+  echo "[OK] 已生成私密配置: $ENV_FILE (权限 600)"
+fi
 [[ -f "$ENV_FILE" ]] && set -a && source "$ENV_FILE" && set +a
+[[ -f "$MAIL_ENV_FILE" ]] && set -a && source "$MAIL_ENV_FILE" && set +a
 
 # ---------- 配置 ----------
 BACKEND_PORT="${BACKEND_PORT:-8080}"
@@ -22,7 +53,7 @@ DB_HOST="${DB_HOST:-localhost}"
 DB_PORT="${DB_PORT:-3306}"
 DB_NAME="${DB_NAME:-zhulang}"
 DB_USER="${DB_USER:-zhulang}"
-DB_PASS="${DB_PASS:-zhulang123}"
+DB_PASS="${DB_PASS:?config/zhulang.env 中必须配置 DB_PASS}"
 
 LOG_DIR="$ROOT/logs"
 DATA_DIR="$ROOT/data"
@@ -30,7 +61,9 @@ PID_BACKEND="$LOG_DIR/backend.pid"
 PID_FRONTEND="$LOG_DIR/frontend.pid"
 LOG_BACKEND="$LOG_DIR/backend.log"
 LOG_FRONTEND="$LOG_DIR/frontend.log"
-JAR="$ROOT/backend/target/zhulang-1.0.0-SNAPSHOT.jar"
+BUILD_JAR="$ROOT/backend/target/zhulang-1.0.0-SNAPSHOT.jar"
+RUNTIME_DIR="$ROOT/backend/runtime"
+JAR="$RUNTIME_DIR/zhulang.jar"
 
 # 颜色
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC='\033[0m'
@@ -42,7 +75,8 @@ err()   { echo -e "${RED}[ERR]${NC} $*" >&2; }
 # ---------- 工具函数 ----------
 
 ensure_dirs() {
-  mkdir -p "$LOG_DIR" "$DATA_DIR/uploads" "$DATA_DIR/exports" "$ROOT/backend/data/uploads" "$ROOT/backend/data/exports" "$ROOT/config"
+  mkdir -p "$LOG_DIR" "$DATA_DIR/uploads" "$DATA_DIR/exports" "$DATA_DIR/archives" \
+    "$ROOT/config" "$ROOT/data/pmail/config" "$RUNTIME_DIR"
 }
 
 detect_public_ip() {
@@ -58,14 +92,8 @@ save_env_config() {
   local pub_ip="${1:-$(detect_public_ip)}"
   ZHULANG_PUBLIC_HOST="${pub_ip}"
   ZHULANG_PUBLIC_URL="http://${pub_ip}:${NGINX_PORT}"
-  cat > "$ENV_FILE" <<EOF
-# 逐浪平台外网访问配置（由 deploy.sh 自动生成）
-ZHULANG_PUBLIC_URL=${ZHULANG_PUBLIC_URL}
-ZHULANG_PUBLIC_HOST=${ZHULANG_PUBLIC_HOST}
-ZHULANG_NGINX_PORT=${NGINX_PORT}
-BACKEND_PORT=${BACKEND_PORT}
-FRONTEND_PORT=${FRONTEND_PORT}
-EOF
+  sed -i "s#^ZHULANG_PUBLIC_URL=.*#ZHULANG_PUBLIC_URL=${ZHULANG_PUBLIC_URL}#" "$ENV_FILE"
+  sed -i "s#^ZHULANG_PUBLIC_HOST=.*#ZHULANG_PUBLIC_HOST=${ZHULANG_PUBLIC_HOST}#" "$ENV_FILE"
   set -a; source "$ENV_FILE"; set +a
   ok "环境配置已保存: $ENV_FILE"
 }
@@ -144,6 +172,9 @@ cmd_install_deps() {
   if ! check_cmd mysql && ! check_cmd mariadb; then
     missing+=("mariadb-server")
   fi
+  if ! command -v fc-list >/dev/null 2>&1 || ! fc-list :lang=zh family 2>/dev/null | grep -qiE 'Noto|Source Han|WenQuanYi|YaHei|SimHei'; then
+    missing+=("fonts-noto-cjk")
+  fi
 
   if [[ ${#missing[@]} -eq 0 ]]; then
     ok "所有依赖已安装"
@@ -159,7 +190,7 @@ cmd_install_deps() {
   fi
 
   info "安装依赖..."
-  sudo apt-get update -qq
+    sudo -E apt-get update -qq
   local apt_pkgs=()
   for m in "${missing[@]}"; do
     case "$m" in
@@ -167,9 +198,10 @@ cmd_install_deps() {
       mvn) apt_pkgs+=(maven) ;;
       node|npm) apt_pkgs+=(nodejs npm) ;;
       mariadb-server) apt_pkgs+=(mariadb-server mariadb-client) ;;
+      fonts-noto-cjk) apt_pkgs+=(fontconfig fonts-noto-cjk) ;;
     esac
   done
-  [[ ${#apt_pkgs[@]} -gt 0 ]] && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${apt_pkgs[@]}"
+  [[ ${#apt_pkgs[@]} -gt 0 ]] && sudo -E DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${apt_pkgs[@]}"
   ok "依赖安装完成"
 }
 
@@ -238,20 +270,44 @@ cmd_reset_db() {
 cmd_build() {
   info "构建后端..."
   cd "$ROOT/backend"
-  mvn -q package -DskipTests
-  [[ -f "$JAR" ]] || { err "后端 JAR 构建失败"; exit 1; }
-  ok "后端 JAR: $JAR"
+  local project_m2="$ROOT/../.m2/repository"
+  if [[ -f "$project_m2/org/springframework/boot/spring-boot-starter-parent/3.2.5/spring-boot-starter-parent-3.2.5.pom" ]]; then
+    mvn -q -o -Dmaven.repo.local="$project_m2" package -Dmaven.test.skip=true
+  else
+    mvn -q package -Dmaven.test.skip=true
+  fi
+  [[ -f "$BUILD_JAR" ]] || { err "后端 JAR 构建失败"; exit 1; }
+
+  # 运行中的 JVM 不应读取会被 Maven 原地覆盖的 target JAR。
+  # 先复制到同目录临时文件，再原子换入，旧进程会继续持有旧 inode。
+  mkdir -p "$RUNTIME_DIR"
+  install -m 0644 "$BUILD_JAR" "$JAR.next"
+  mv -f "$JAR.next" "$JAR"
+  ok "后端运行包: $JAR"
 
   info "构建前端..."
   cd "$ROOT/frontend"
-  [[ -d node_modules ]] || npm install --silent
-  npm run build
+  local npm_bin
+  npm_bin="$(command -v npm 2>/dev/null || true)"
+  if [[ ! -d node_modules ]]; then
+    [[ -n "$npm_bin" && "$npm_bin" != /mnt/* ]] || { err "缺少 Linux npm，无法安装前端依赖"; exit 1; }
+    npm ci --silent
+  fi
+  node node_modules/vue-tsc/bin/vue-tsc.js -b
+  node node_modules/vite/bin/vite.js build
   ok "前端产物: $ROOT/frontend/dist/"
 }
 
 # ---------- 服务启停 ----------
 
+systemd_backend_installed() {
+  [[ "$(systemctl show -p LoadState --value zhulang-backend.service 2>/dev/null || true)" == "loaded" ]]
+}
+
 stop_backend() {
+  if systemd_backend_installed; then
+    sudo systemctl stop zhulang-backend.service 2>/dev/null || true
+  fi
   if is_pid_running "$PID_BACKEND"; then
     local pid; pid=$(cat "$PID_BACKEND")
     info "停止后端 (PID $pid)..."
@@ -288,7 +344,8 @@ start_backend() {
   [[ -f "$JAR" ]] || { info "JAR 不存在，开始构建..."; cmd_build; }
 
   cd "$ROOT/backend"
-  local java_opts="-Xms256m -Xmx512m"
+  # 低流量站点限制 JVM 可见 CPU 与预留堆，避免 WSL 按宿主机全部核心创建大量 GC/JIT 线程。
+  local java_opts="-Xms128m -Xmx384m -XX:ActiveProcessorCount=2 -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError -Djava.awt.headless=true"
   local spring_opts=""
 
   if [[ "$mode" == "debug" ]]; then
@@ -297,9 +354,22 @@ start_backend() {
     info "Debug 模式: JDWP 端口 5005"
   fi
 
+  if [[ "$mode" == "prod" ]] && systemd_backend_installed; then
+    info "通过 systemd 启动后端 (端口 ${BACKEND_PORT})..."
+    sudo systemctl restart zhulang-backend.service
+    local pid
+    pid="$(systemctl show -p MainPID --value zhulang-backend.service)"
+    echo "$pid" > "$PID_BACKEND"
+    ok "后端 systemd PID: $pid, 日志: $LOG_BACKEND"
+    wait_for_url "http://localhost:${BACKEND_PORT}/api/cms/public/home" "后端 API" 90
+    return 0
+  fi
+
   info "后台启动后端 (端口 ${BACKEND_PORT})..."
   export ZHULANG_PUBLIC_URL="${ZHULANG_PUBLIC_URL:-http://localhost:${FRONTEND_PORT}}"
-  nohup env ZHULANG_PUBLIC_URL="$ZHULANG_PUBLIC_URL" \
+  [[ -f "$MAIL_ENV_FILE" ]] && set -a && source "$MAIL_ENV_FILE" && set +a
+  nohup env DEBUG=false ZHULANG_PUBLIC_URL="$ZHULANG_PUBLIC_URL" \
+    ZHULANG_PUBLIC_HOST="${ZHULANG_PUBLIC_HOST:-}" \
     java $java_opts $spring_opts -jar "$JAR" \
     >> "$LOG_BACKEND" 2>&1 &
   local pid=$!
@@ -320,15 +390,34 @@ start_frontend() {
   fi
 
   cd "$ROOT/frontend"
-  [[ -d node_modules ]] || { info "安装前端依赖..."; npm install --silent; }
+  if [[ ! -d node_modules ]]; then
+    local npm_bin; npm_bin="$(command -v npm 2>/dev/null || true)"
+    [[ -n "$npm_bin" && "$npm_bin" != /mnt/* ]] || { err "缺少 Linux npm，无法安装前端依赖"; exit 1; }
+    info "安装前端依赖..."; npm ci --silent
+  fi
+
+  if [[ "$mode" == "prod" && -f /etc/nginx/conf.d/zhulang.conf ]] && command -v nginx >/dev/null 2>&1; then
+    [[ -d dist ]] || { info "dist 不存在，开始构建..."; cmd_build; }
+    info "同步前端生产资源并启动 Nginx..."
+    sudo install -d -m 0755 /var/www/zhulang
+    sudo find /var/www/zhulang -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    sudo cp -a "$ROOT/frontend/dist/." /var/www/zhulang/
+    sudo chown -R www-data:www-data /var/www/zhulang
+    sudo nginx -t
+    sudo systemctl enable --now nginx >/dev/null 2>&1
+    sudo systemctl reload nginx
+    ok "前端已由 Nginx 托管: http://localhost:${NGINX_PORT}"
+    wait_for_url "http://localhost:${NGINX_PORT}/" "前端" 30
+    return 0
+  fi
 
   info "后台启动前端 (端口 ${FRONTEND_PORT}, 模式: ${mode})..."
   if [[ "$mode" == "prod" ]]; then
     [[ -d dist ]] || { info "dist 不存在，开始构建..."; npm run build; }
-    nohup npx vite preview --host 0.0.0.0 --port "$FRONTEND_PORT" \
+    nohup node node_modules/vite/bin/vite.js preview --host 0.0.0.0 --port "$FRONTEND_PORT" \
       >> "$LOG_FRONTEND" 2>&1 &
   else
-    nohup npm run dev >> "$LOG_FRONTEND" 2>&1 &
+    nohup node node_modules/vite/bin/vite.js --host 0.0.0.0 --port "$FRONTEND_PORT" >> "$LOG_FRONTEND" 2>&1 &
   fi
   local pid=$!
   echo "$pid" > "$PID_FRONTEND"
@@ -366,6 +455,34 @@ cmd_stop() {
   ok "所有服务已停止"
 }
 
+start_mail() {
+  if ! command -v docker &>/dev/null; then
+    warn "Docker 未安装，跳过 PMail 启动。运行: bash scripts/setup-mail-server.sh"
+    return 0
+  fi
+  mkdir -p "$ROOT/data/pmail/config"
+  if sudo docker compose -f "$ROOT/config/docker-compose.mail.yml" up -d 2>/dev/null; then
+    ok "PMail 邮服已启动 (Web: http://$(detect_public_ip):8081)"
+  else
+    warn "PMail 启动失败，请运行: bash scripts/setup-mail-server.sh"
+  fi
+}
+
+stop_mail() {
+  command -v docker &>/dev/null || return 0
+  sudo docker compose -f "$ROOT/config/docker-compose.mail.yml" down 2>/dev/null || true
+}
+
+cmd_mail_start() {
+  bash "$ROOT/scripts/setup-mail-server.sh"
+}
+
+cmd_mail_stop() {
+  info "停止 PMail 邮服..."
+  stop_mail
+  ok "PMail 已停止"
+}
+
 cmd_restart() {
   local mode="${1:-}"
   info "重启逐浪平台..."
@@ -401,8 +518,14 @@ cmd_status() {
   fi
 
   # 后端
-  if is_pid_running "$PID_BACKEND"; then
-    local bp; bp=$(cat "$PID_BACKEND")
+  local bp=""
+  if systemd_backend_installed && systemctl is-active zhulang-backend.service >/dev/null 2>&1; then
+    bp="$(systemctl show -p MainPID --value zhulang-backend.service 2>/dev/null || true)"
+    [[ -n "$bp" && "$bp" != "0" ]] && echo "$bp" > "$PID_BACKEND"
+  elif is_pid_running "$PID_BACKEND"; then
+    bp=$(cat "$PID_BACKEND")
+  fi
+  if [[ -n "$bp" && "$bp" != "0" ]] && kill -0 "$bp" 2>/dev/null; then
     if http_ok "http://localhost:${BACKEND_PORT}/api/cms/public/home"; then
       echo -e "  后端 API:   ${GREEN}运行中${NC} (PID $bp, :${BACKEND_PORT})"
     else
@@ -413,7 +536,13 @@ cmd_status() {
   fi
 
   # 前端
-  if is_pid_running "$PID_FRONTEND"; then
+  if [[ -f /etc/nginx/conf.d/zhulang.conf ]] && systemctl is-active nginx >/dev/null 2>&1; then
+    if http_ok "http://localhost:${NGINX_PORT}/"; then
+      echo -e "  前端网站:   ${GREEN}运行中${NC} (Nginx :${NGINX_PORT})"
+    else
+      echo -e "  前端网站:   ${YELLOW}Nginx 已启动但页面不可用${NC} (:${NGINX_PORT})"
+    fi
+  elif is_pid_running "$PID_FRONTEND"; then
     local fp; fp=$(cat "$PID_FRONTEND")
     if http_ok "http://localhost:${FRONTEND_PORT}/"; then
       echo -e "  前端网站:   ${GREEN}运行中${NC} (PID $fp, :${FRONTEND_PORT})"
@@ -435,12 +564,16 @@ cmd_status() {
 
 print_access_info() {
   local pub="${ZHULANG_PUBLIC_URL:-http://localhost:${FRONTEND_PORT}}"
-  echo "  本机前端:  http://localhost:${FRONTEND_PORT}"
+  if [[ -f /etc/nginx/conf.d/zhulang.conf ]]; then
+    echo "  本机前端:  http://localhost:${NGINX_PORT}"
+  else
+    echo "  本机前端:  http://localhost:${FRONTEND_PORT}"
+  fi
   echo "  本机后端:  http://localhost:${BACKEND_PORT}/api"
   if [[ -n "${ZHULANG_PUBLIC_HOST:-}" ]]; then
     echo "  外网访问:  ${pub}"
   fi
-  echo "  账号:  admin/admin123  leader/leader123  member/member123"
+  echo "  管理员: admin（初始密码保存在权限为 600 的 config/zhulang.env）"
   echo ""
   echo "  日志:  tail -f logs/backend.log"
   echo "         tail -f logs/frontend.log"
@@ -452,17 +585,29 @@ print_access_info() {
 cmd_setup_external() {
   info "配置外网访问..."
   local pub_ip
-  pub_ip=$(detect_public_ip)
+  pub_ip="${1:-$(detect_public_ip)}"
   [[ -n "$pub_ip" ]] || { err "无法检测公网 IP"; exit 1; }
-  ok "检测到公网 IP: $pub_ip"
+  ok "使用访问主机: $pub_ip"
   save_env_config "$pub_ip"
+
+  # 安装 systemd 后端服务（模板中的用户和项目路径在本机渲染）
+  info "安装 systemd 后端服务..."
+  local service_tmp
+  service_tmp="$(mktemp)"
+  sed -e "s#__USER__#$(id -un)#g" -e "s#__ROOT__#${ROOT}#g" \
+    "$ROOT/config/zhulang-backend.service" > "$service_tmp"
+  sudo cp "$service_tmp" /etc/systemd/system/zhulang-backend.service
+  rm -f "$service_tmp"
+  sudo systemctl daemon-reload
+  sudo systemctl enable zhulang-backend.service >/dev/null 2>&1
+  ok "systemd 服务已安装，后端将自动重启和开机启动"
 
   # 安装 nginx 配置
   if command -v nginx >/dev/null 2>&1; then
     info "配置 Nginx 反向代理 (端口 ${NGINX_PORT})..."
     sudo cp "$ROOT/config/nginx-zhulang.conf" /etc/nginx/conf.d/zhulang.conf
     sudo nginx -t && sudo systemctl reload nginx
-    ok "Nginx 已配置: 0.0.0.0:${NGINX_PORT} → 前端:${FRONTEND_PORT} + 后端:${BACKEND_PORT}"
+    ok "Nginx 已配置: 0.0.0.0:${NGINX_PORT} → 静态前端 + 后端:${BACKEND_PORT}"
   else
     warn "未安装 nginx，将直接开放端口 ${FRONTEND_PORT}"
     sudo apt-get install -y -qq nginx 2>/dev/null || true
@@ -472,19 +617,23 @@ cmd_setup_external() {
     fi
   fi
 
+  sudo install -d -m 0755 /var/www/zhulang
+  sudo find /var/www/zhulang -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+  sudo cp -a "$ROOT/frontend/dist/." /var/www/zhulang/
+  sudo chown -R www-data:www-data /var/www/zhulang
+
   # 开放防火墙
   info "开放防火墙端口 ${NGINX_PORT}..."
   if command -v ufw >/dev/null 2>&1; then
     sudo ufw allow "${NGINX_PORT}/tcp" 2>/dev/null || true
-    sudo ufw allow "${FRONTEND_PORT}/tcp" 2>/dev/null || true
-    ok "防火墙已开放 ${NGINX_PORT} 和 ${FRONTEND_PORT}"
+    ok "防火墙已开放 ${NGINX_PORT}（后端和开发端口不对公网暴露）"
   else
     warn "未检测到 ufw，请手动在云服务商安全组开放端口 ${NGINX_PORT}"
   fi
 
   echo ""
   echo "=========================================="
-  echo "  外网访问地址: http://${pub_ip}:${NGINX_PORT}"
+  echo "  统一访问地址: http://${pub_ip}:${NGINX_PORT}"
   echo "=========================================="
   echo ""
   warn "云服务器还需在控制台「安全组」中开放 TCP ${NGINX_PORT} 端口"
@@ -493,9 +642,22 @@ cmd_setup_external() {
 cmd_logs() {
   local target="${1:-all}"
   case "$target" in
-    backend|b)  tail -f "$LOG_BACKEND" ;;
+    backend|b)
+      if systemd_backend_installed; then
+        sudo journalctl -u zhulang-backend.service -f
+      else
+        tail -f "$LOG_BACKEND"
+      fi
+      ;;
     frontend|f) tail -f "$LOG_FRONTEND" ;;
-    *) tail -f "$LOG_BACKEND" "$LOG_FRONTEND" ;;
+    *)
+      if systemd_backend_installed; then
+        sudo journalctl -u zhulang-backend.service -n 100 --no-pager
+        [[ -f "$LOG_FRONTEND" ]] && tail -f "$LOG_FRONTEND" || sudo journalctl -u zhulang-backend.service -f
+      else
+        tail -f "$LOG_BACKEND" "$LOG_FRONTEND"
+      fi
+      ;;
   esac
 }
 
@@ -531,13 +693,17 @@ usage() {
   status        查看服务运行状态
   kill-ports    杀死占用 8080/5173 端口的进程
   init-db       安装/启动 MariaDB 并创建数据库
-  setup-external  配置 Nginx 外网反向代理 + 防火墙
+  setup-external [公网IP或域名]  配置 Nginx 外网入口 + 防火墙
   verify-db     验证数据库表是否已创建
   reset-db      重置数据库（危险操作，需确认）
+  db-export     一键导出数据库归档（gzip，保留最近10份）
+  db-import     从归档文件恢复数据库
   build         构建前后端
   install-deps  安装系统依赖 (Java/Maven/Node/MariaDB)
   logs [b|f]    查看日志 (backend/frontend/all)
   test          运行 API 联调测试
+  mail-start    部署/启动 PMail 自建邮服
+  mail-stop     停止 PMail 邮服
 
 示例:
   bash scripts/deploy.sh init          # 首次部署
@@ -546,10 +712,12 @@ usage() {
   bash scripts/deploy.sh restart       # 重启
   bash scripts/deploy.sh kill-ports    # 释放端口
   bash scripts/deploy.sh status        # 查看状态
+  bash scripts/deploy.sh db-export     # 导出数据库归档
+  bash scripts/deploy.sh db-import data/archives/zhulang_xxx.sql.gz
 
 环境变量:
   BACKEND_PORT=8080  FRONTEND_PORT=5173
-  DB_NAME=zhulang    DB_USER=zhulang   DB_PASS=zhulang123
+  私密参数位于 config/zhulang.env（首次运行自动生成，禁止提交 Git）
 
 EOF
 }
@@ -569,13 +737,17 @@ main() {
     status|ps)    ensure_dirs; cmd_status ;;
     kill-ports|kill) cmd_kill_ports ;;
   init-db|db)   cmd_init_db ;;
-  setup-external|external) cmd_setup_external ;;
+  setup-external|external) cmd_setup_external "${1:-}" ;;
   verify-db)    cmd_verify_db ;;
     reset-db)     cmd_reset_db ;;
+    db-export)    bash "$ROOT/scripts/db-export.sh" "${1:-}" ;;
+    db-import)    bash "$ROOT/scripts/db-import.sh" "${1:?请指定归档文件}" ;;
     build)        cmd_build ;;
     install-deps) cmd_install_deps ;;
     logs)         cmd_logs "${1:-all}" ;;
     test)         cmd_test ;;
+    mail-start)   cmd_mail_start ;;
+    mail-stop)    cmd_mail_stop ;;
     help|-h|--help) usage ;;
     *) err "未知命令: $cmd"; usage; exit 1 ;;
   esac

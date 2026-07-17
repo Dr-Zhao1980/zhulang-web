@@ -25,6 +25,16 @@ export const useAuthStore = defineStore('auth', () => {
   const isLoggedIn = computed(() => !!token.value)
   const isAdmin = computed(() => user.value?.roles.includes('ADMIN') ?? false)
   const isLeader = computed(() => user.value?.roles.includes('LEADER') ?? false)
+  const isMember = computed(() => user.value?.roles.includes('MEMBER') ?? false)
+  const defaultPath = computed(() => {
+    const paths = menus.value.map(menu => menu.path)
+    const preferred = isAdmin.value
+      ? ['/admin', '/admin/cms', '/equipment', '/activity', '/member']
+      : isLeader.value
+        ? ['/activity', '/equipment', '/route', '/member']
+        : ['/member', '/activity', '/equipment', '/route']
+    return preferred.find(path => paths.includes(path)) || paths[0] || '/member'
+  })
 
   async function login(username: string, password: string) {
     const res: any = await loginApi(username, password)
@@ -57,5 +67,30 @@ export const useAuthStore = defineStore('auth', () => {
     return isAdmin.value || (user.value?.permissions.includes(code) ?? false)
   }
 
-  return { token, user, menus, isLoggedIn, isAdmin, isLeader, login, fetchUser, fetchMenus, logout, hasPermission }
+  function hasAnyPermission(codes: string[]) {
+    if (!codes.length) return true
+    return isAdmin.value || codes.some(code => user.value?.permissions.includes(code))
+  }
+
+  function hasRole(role: string) {
+    return user.value?.roles.includes(role) ?? false
+  }
+
+  return {
+    token,
+    user,
+    menus,
+    isLoggedIn,
+    isAdmin,
+    isLeader,
+    isMember,
+    defaultPath,
+    login,
+    fetchUser,
+    fetchMenus,
+    logout,
+    hasPermission,
+    hasAnyPermission,
+    hasRole
+  }
 })

@@ -1,0 +1,31 @@
+[Unit]
+Description=Zhulang cpolar tunnel
+Documentation=https://www.cpolar.com/docs
+After=network-online.target nginx.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+Group=__GROUP__
+# WSL 使用系统代理/TUN 时，cpolar 的控制连接也必须继承代理变量。
+# 文件由 scripts/cpolar-service.sh 从当前终端环境安全生成，不纳入 Git。
+EnvironmentFile=-/usr/local/etc/cpolar/proxy.env
+ExecStart=/usr/local/bin/cpolar start-all -dashboard=off -config=/usr/local/etc/cpolar/cpolar.yml -log=stdout -log-level=INFO
+Restart=on-failure
+RestartSec=10
+KillMode=mixed
+TimeoutStopSec=20
+
+# cpolar 只负责低流量公网转发。即使旧客户端再次忙等，也不能占满整台电脑。
+CPUQuota=50%
+CPUWeight=20
+MemoryMax=256M
+TasksMax=64
+Nice=10
+
+# 只保留资源约束。部分 WSL 网络代理依赖额外地址族/设备；过度 systemd
+# 沙箱会让控制连接已认证却无法建立公网隧道。
+
+[Install]
+WantedBy=multi-user.target

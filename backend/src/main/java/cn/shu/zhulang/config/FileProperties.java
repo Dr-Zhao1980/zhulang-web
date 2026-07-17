@@ -8,6 +8,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "zhulang.file")
 public class FileProperties {
-    private String uploadDir = "./data/uploads";
-    private String exportDir = "./data/exports";
+    private String uploadDir = "../data/uploads";
+    private String exportDir = "../data/exports";
 }

@@ -1,0 +1,28 @@
+# 逐浪 · PMail 自建邮件服务（可选）
+# 文档: docs/MailSystem.md
+# PMail: https://github.com/Jinnrry/PMail
+#
+# 启动: docker compose -f config/docker-compose.mail.yml up -d
+# 首次访问 http://服务器IP 完成 PMail 引导配置
+
+services:
+  pmail:
+    image: ghcr.io/jinnrry/pmail:latest
+    container_name: zhulang-pmail
+    restart: unless-stopped
+    ports:
+      - "25:25"      # SMTP 收信
+      - "587:587"    # SMTP 提交（逐浪平台发信用此端口）
+      - "465:465"    # SMTPS
+      - "110:110"    # POP3
+      - "995:995"    # POP3S
+      - "8081:80"    # PMail Web 管理（避免与 nginx 8090 冲突，映射到 8081）
+      - "8443:443"   # PMail HTTPS
+    volumes:
+      - ../data/pmail/config:/work/config
+    networks:
+      - zhulang-mail
+
+networks:
+  zhulang-mail:
+    driver: bridge

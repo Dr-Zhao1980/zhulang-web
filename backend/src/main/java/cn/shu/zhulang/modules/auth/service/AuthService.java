@@ -18,6 +18,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -53,9 +55,15 @@ public class AuthService {
             response.setRoles(loginUser.getRoles());
             response.setPermissions(new ArrayList<>(loginUser.getPermissions()));
             return response;
+        } catch (DisabledException e) {
+            saveFailedLoginLog(request.getUsername(), httpRequest);
+            throw new BusinessException(403, "账号已被禁用，请联系管理员");
         } catch (BadCredentialsException e) {
             saveFailedLoginLog(request.getUsername(), httpRequest);
             throw new BusinessException(401, "用户名或密码错误");
+        } catch (AuthenticationException e) {
+            saveFailedLoginLog(request.getUsername(), httpRequest);
+            throw new BusinessException(401, "登录失败，请检查账号状态或密码");
         }
     }
 
@@ -67,20 +75,28 @@ public class AuthService {
         Set<String> permissions = loginUser.getPermissions();
         List<String> roles = loginUser.getRoles();
         List<MenuVO> menus = new ArrayList<>();
+        boolean isAdmin = roles.contains("ADMIN");
+        boolean isLeader = roles.contains("LEADER");
+        boolean isMember = roles.contains("MEMBER");
 
-        menus.add(menu("home", "首页", "/", "home"));
+        if (isMember) {
+            menus.add(menu("member", "我的逐浪", "/member", "user"));
+        }
 
-        if (permissions.contains("cms:read") || permissions.contains("cms:write")) {
+        if (isAdmin || permissions.contains("system:admin")) {
+            menus.add(menu("admin", "系统管理", "/admin", "setting"));
+        }
+        if (isAdmin || permissions.contains("cms:write")) {
             menus.add(menu("cms", "内容管理", "/admin/cms", "document"));
         }
         if (permissions.contains("activity:read")) {
-            menus.add(menu("activity", "活动管理", "/activity", "calendar"));
+            menus.add(menu("activity", isLeader || isAdmin ? "活动管理" : "活动广场", "/activity", "calendar"));
         }
         if (permissions.contains("route:read")) {
             menus.add(menu("route", "线路资料库", "/route", "map"));
         }
-        if (permissions.contains("equipment:read")) {
-            menus.add(menu("equipment", "装备系统", "/equipment", "box"));
+        if (permissions.contains("equipment:read") || permissions.contains("equipment:asset:read")) {
+            menus.add(menu("equipment", isMember ? "装备借用" : "装备管理", "/equipment", "box"));
         }
         if (permissions.contains("finance:read")) {
             menus.add(menu("finance", "财务系统", "/finance", "money"));
@@ -97,12 +113,8 @@ public class AuthService {
         if (permissions.contains("peoplecard:read")) {
             menus.add(menu("peoplecard", "人物贴", "/people-card", "user"));
         }
-        if (roles.contains("ADMIN") || permissions.contains("system:admin")) {
-            menus.add(menu("admin", "系统管理", "/admin", "setting"));
-        }
-        if (roles.contains("MEMBER") && menus.size() == 1) {
+        if (menus.isEmpty()) {
             menus.add(menu("member", "我的逐浪", "/member", "user"));
-            menus.add(menu("activities", "活动广场", "/activities", "calendar"));
         }
         return menus;
     }

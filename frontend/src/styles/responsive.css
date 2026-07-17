@@ -1,0 +1,282 @@
+:root {
+  --zl-primary: #1a5276;
+  --zl-primary-light: #2980b9;
+  --zl-accent: #5dade2;
+  --zl-bg: #f4f7fb;
+  --zl-surface: #ffffff;
+  --zl-text: #2c3e50;
+  --zl-text-muted: #7f8c8d;
+  --zl-border: #e8edf2;
+  --zl-radius: 12px;
+  --zl-radius-sm: 8px;
+  --zl-shadow: 0 2px 12px rgba(26, 82, 118, 0.08);
+  --zl-header-h: 52px;
+  --zl-bottom-nav-h: 56px;
+  --zl-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --zl-safe-top: env(safe-area-inset-top, 0px);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  color: var(--zl-text);
+  background: var(--zl-bg);
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+/* 触控友好 */
+button, .el-button, a, .nav-item {
+  touch-action: manipulation;
+}
+
+/* 页面通用 */
+.page-card {
+  border-radius: var(--zl-radius) !important;
+  border: none !important;
+  box-shadow: var(--zl-shadow) !important;
+}
+
+.page-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-toolbar h2,
+.page-toolbar > span {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--zl-primary);
+}
+
+.page-toolbar .actions,
+.page-toolbar .toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 表格移动端横向滚动 */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 0 -2px;
+}
+
+.table-responsive .el-table {
+  min-width: 520px;
+}
+
+/* 统计卡片网格 */
+.stat-grid .el-col {
+  margin-bottom: 12px;
+}
+
+/* 快捷操作按钮网格 */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.action-grid .el-button {
+  margin: 0 !important;
+  width: 100%;
+}
+
+/* 装备子导航横向滚动 */
+.eq-nav-scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 0 12px;
+  scrollbar-width: none;
+}
+.eq-nav-scroll::-webkit-scrollbar { display: none; }
+.eq-nav-scroll a {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  color: var(--zl-text);
+  background: var(--zl-surface);
+  border: 1px solid var(--zl-border);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.eq-nav-scroll a.active {
+  color: #fff;
+  background: var(--zl-primary);
+  border-color: var(--zl-primary);
+  font-weight: 600;
+}
+
+/* 移动端卡片列表（替代表格） */
+.mobile-list { display: none; }
+.mobile-card {
+  background: var(--zl-surface);
+  border-radius: var(--zl-radius-sm);
+  padding: 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--zl-border);
+}
+.mobile-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mobile-card-title { font-weight: 600; font-size: 15px; color: var(--zl-text); }
+.mobile-card-meta { font-size: 13px; color: var(--zl-text-muted); line-height: 1.5; }
+.mobile-card-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+
+/* Element Plus 移动端微调 */
+@media (max-width: 768px) {
+  .el-card {
+    border-radius: var(--zl-radius) !important;
+    --el-card-padding: 14px;
+  }
+
+  .el-card__header {
+    padding: 12px 14px !important;
+    font-size: 15px;
+  }
+
+  .el-form-item__label {
+    font-size: 14px;
+  }
+
+  .el-button {
+    min-height: 36px;
+  }
+
+  .el-button--large {
+    min-height: 48px;
+    font-size: 16px;
+    width: 100%;
+  }
+
+  .el-dialog {
+    width: 92vw !important;
+    max-width: 92vw !important;
+    margin: 6vh auto !important;
+    border-radius: var(--zl-radius) !important;
+  }
+
+  .el-drawer {
+    border-radius: var(--zl-radius) 0 0 var(--zl-radius);
+  }
+
+  .el-descriptions {
+    --el-descriptions-item-bordered-label-background: #f8fafc;
+  }
+
+  .el-row {
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  .el-col {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .el-statistic__head {
+    font-size: 13px;
+  }
+
+  .el-statistic__content {
+    font-size: 22px !important;
+  }
+
+  .el-input__inner,
+  .el-textarea__inner {
+    font-size: 16px;
+  }
+
+  .el-steps--horizontal .el-step__title {
+    font-size: 12px;
+  }
+
+  .el-carousel__container {
+    border-radius: var(--zl-radius);
+    overflow: hidden;
+  }
+
+  .page-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-toolbar .actions,
+  .page-toolbar .toolbar-actions {
+    width: 100%;
+  }
+
+  .page-toolbar .actions .el-input,
+  .page-toolbar .actions .el-select,
+  .page-toolbar .toolbar-actions .el-input,
+  .page-toolbar .toolbar-actions .el-select {
+    flex: 1;
+    min-width: 0;
+    width: 100% !important;
+    margin-right: 0 !important;
+  }
+
+  .desktop-table { display: none !important; }
+  .mobile-list { display: block; }
+
+  .hide-mobile { display: none !important; }
+
+  .el-tabs__nav-wrap {
+    padding: 0 4px;
+  }
+
+  .el-tabs__item {
+    font-size: 14px;
+    padding: 0 14px;
+  }
+}
+
+@media (min-width: 769px) {
+  .hide-desktop { display: none !important; }
+  .action-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* 隐藏滚动条但保留滚动 */
+.scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.scroll-x::-webkit-scrollbar { display: none; }
+
+.has-bottom-nav .main {
+  padding-bottom: calc(var(--zl-bottom-nav-h) + var(--zl-safe-bottom) + 8px);
+}
+
+.layout.has-bottom-nav .footer {
+  display: none;
+}
+
+/* 扫码页全屏体验 */
+.scan-page-full {
+  min-height: calc(100vh - var(--zl-header-h) - 32px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
