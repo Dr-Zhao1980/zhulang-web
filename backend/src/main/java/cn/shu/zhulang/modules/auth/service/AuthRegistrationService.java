@@ -5,6 +5,7 @@ import cn.shu.zhulang.modules.auth.dto.RegisterRequest;
 import cn.shu.zhulang.modules.auth.dto.ResetPasswordRequest;
 import cn.shu.zhulang.modules.auth.entity.*;
 import cn.shu.zhulang.modules.auth.mapper.*;
+import cn.shu.zhulang.modules.member.service.MemberProfileRules;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -113,6 +114,9 @@ public class AuthRegistrationService {
         user.setUsername(email);
         user.setEmail(email);
         user.setRealName(req.getRealName().trim());
+        user.setNickname(MemberProfileRules.normalizeNickname(req.getNickname(), user.getRealName()));
+        user.setGender(MemberProfileRules.normalizeGender(req.getGender()));
+        user.setSignature(MemberProfileRules.normalizeSignature(req.getSignature()));
         user.setPasswordHash(passwordEncoder.encode(req.getPassword()));
         user.setStatus(1);
         user.setCreatedAt(LocalDateTime.now());

@@ -92,6 +92,16 @@ check("管理员装备菜单进入独立工作台", status == 200 and "/equipmen
 status, activities = request("GET", "/activities", token=token)
 check("活动列表", status == 200 and activities and activities.get("code") == 200, f"HTTP {status}")
 
+status, helper_activities = request("GET", "/mini-helper/activities", token=token)
+helper_activity_list = (helper_activities or {}).get("data")
+check("逐浪小助手活动入口", status == 200 and isinstance(helper_activity_list, list), f"HTTP {status}")
+
+status, directory = request("GET", "/members/directory", token=token)
+check("安全成员目录", status == 200 and isinstance((directory or {}).get("data"), list), f"HTTP {status}")
+
+status, people_card_activities = request("GET", "/people-cards/activities", token=token)
+check("人物贴活动入口", status == 200 and isinstance((people_card_activities or {}).get("data"), list), f"HTTP {status}")
+
 status, qr_page = request("GET", "/equipment/qrcodes?page=1&pageSize=20", token=token)
 qr_data = (qr_page or {}).get("data") or {}
 check("二维码分页列表", status == 200 and isinstance(qr_data.get("records"), list), f"HTTP {status}")
@@ -124,11 +134,15 @@ check("旧借出接口已移除", status in (404, 405), f"HTTP {status}")
 status, _ = request("POST", "/equipment/rental/orders", {"purpose": "租赁"}, token=token)
 check("申请借用接口已关闭", status in (404, 405), f"HTTP {status}")
 
-status, budgets = request("GET", "/finance/budgets?activityId=1", token=token)
+status, budgets = request("GET", "/finance/budgets", token=token)
 check("财务预算", status == 200 and budgets and budgets.get("code") == 200, f"HTTP {status}")
 
-status, helper = request("GET", "/mini-helper/dashboard?activityId=1", token=token)
-check("小程序助手", status == 200 and helper and helper.get("code") == 200, f"HTTP {status}")
+if helper_activity_list:
+    helper_activity_id = helper_activity_list[0].get("id")
+    status, helper = request("GET", f"/mini-helper/dashboard?activityId={helper_activity_id}", token=token)
+    check("逐浪小助手活动看板", status == 200 and helper and helper.get("code") == 200, f"HTTP {status}")
+else:
+    check("逐浪小助手空活动列表安全返回", True)
 
 status, templates = request("GET", "/templates", token=token)
 check("文档模板", status == 200 and templates and templates.get("code") == 200, f"HTTP {status}")

@@ -20,9 +20,9 @@ const iconMap: Record<string, typeof House> = {
   finance: Grid,
   route: Grid,
   template: Grid,
-  'mini-helper': Grid,
+  minihelper: Grid,
   admin: Grid,
-  'people-card': User,
+  peoplecard: User,
   workflow: Grid
 }
 

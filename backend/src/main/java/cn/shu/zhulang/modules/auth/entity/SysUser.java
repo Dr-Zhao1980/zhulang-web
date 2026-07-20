@@ -16,6 +16,9 @@ public class SysUser {
     private String username;
     private String passwordHash;
     private String realName;
+    private String nickname;
+    private String gender;
+    private String signature;
     private String studentId;
     private String phone;
     private String email;

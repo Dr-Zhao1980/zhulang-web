@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getRegistrationPolicy, register, sendAuthCode } from '@/api/auth'
+import type { MemberGender } from '@/api/auth'
 import { ElMessage } from 'element-plus'
 import AuthShell from '@/components/auth/AuthShell.vue'
 
@@ -38,9 +39,12 @@ const roleOptions: Array<{ value: RoleType; label: string; short: string; desc: 
 const initialRole = String(route.query.role || '').toUpperCase()
 const form = ref({
   email: '',
-  code: '',
-  realName: '',
-  password: '',
+    code: '',
+    realName: '',
+    nickname: '',
+    gender: '' as MemberGender | '',
+    signature: '',
+    password: '',
   confirmPassword: '',
   roleType: (['MEMBER', 'LEADER', 'ADMIN'].includes(initialRole) ? initialRole : 'MEMBER') as RoleType,
   invitationCode: ''
@@ -86,8 +90,9 @@ async function handleSendCode() {
 }
 
 async function handleRegister() {
-  const { email, code, realName, password, confirmPassword, roleType, invitationCode } = form.value
+  const { email, code, realName, nickname, gender, signature, password, confirmPassword, roleType, invitationCode } = form.value
   if (!email || !realName || !password) return ElMessage.warning('请填写邮箱、姓名和密码')
+  if (!gender) return ElMessage.warning('请选择性别')
   if (!emailValid.value) return ElMessage.warning('请输入有效邮箱')
   if (policy.value.requireEmailCode && !code) return ElMessage.warning('请输入邮箱验证码')
   if (!roleEnabled(roleType)) return ElMessage.warning(`${currentRole.value.short}注册暂未开放，请联系管理员`)
@@ -101,6 +106,9 @@ async function handleRegister() {
       email: email.trim(),
       code: policy.value.requireEmailCode ? code.trim() : undefined,
       realName: realName.trim(),
+      nickname: nickname.trim() || undefined,
+      gender,
+      signature: signature.trim() || undefined,
       password,
       roleType,
       invitationCode: needsInvitation.value ? invitationCode.trim() : undefined
@@ -177,9 +185,32 @@ onBeforeUnmount(() => timer && clearInterval(timer))
         <el-input v-model="form.invitationCode" type="password" show-password placeholder="请向系统管理员获取" size="large" />
       </el-form-item>
 
-      <el-form-item label="真实姓名" required>
-        <el-input v-model="form.realName" placeholder="用于活动与装备借还记录" size="large" clearable />
-      </el-form-item>
+        <el-form-item label="真实姓名" required>
+          <el-input v-model="form.realName" placeholder="用于活动与装备借还记录" size="large" clearable />
+        </el-form-item>
+
+        <el-form-item label="花名（选填）">
+          <el-input v-model="form.nickname" placeholder="想让浪友如何称呼你" size="large" clearable maxlength="32" />
+        </el-form-item>
+
+        <el-form-item label="性别" required>
+          <el-radio-group v-model="form.gender" class="gender-group">
+            <el-radio-button value="女">女</el-radio-button>
+            <el-radio-button value="男">男</el-radio-button>
+            <el-radio-button value="其他">其他</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item label="个性签名（选填）">
+          <el-input
+            v-model="form.signature"
+            type="textarea"
+            :rows="2"
+            maxlength="100"
+            show-word-limit
+            placeholder="介绍一下自己吧"
+          />
+        </el-form-item>
 
       <el-form-item label="密码" required>
         <el-input v-model="form.password" type="password" placeholder="至少 8 位" size="large" show-password />
@@ -217,6 +248,8 @@ onBeforeUnmount(() => timer && clearInterval(timer))
 .role-summary span { color: var(--zl-text-muted); font-size: 12px; }
 .register-form { margin-top: 16px; }
 .code-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; width: 100%; }
+.gender-group { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+.gender-group :deep(.el-radio-button__inner) { width: 100%; }
 .submit-btn { width: 100%; margin-top: 4px; }
 @media (max-width: 420px) {
   .role-option { min-height: 56px; padding: 7px 3px; }

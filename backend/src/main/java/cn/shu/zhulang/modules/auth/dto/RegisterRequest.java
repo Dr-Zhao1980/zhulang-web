@@ -20,6 +20,17 @@ public class RegisterRequest {
     @Size(min = 2, max = 32, message = "姓名长度须在2-32个字符")
     private String realName;
 
+    /** 社团花名；留空时使用真实姓名。 */
+    @Size(max = 64, message = "花名不能超过64个字符")
+    private String nickname;
+
+    @Pattern(regexp = "男|女|其他|未设置", message = "性别仅支持男、女、其他或未设置")
+    private String gender;
+
+    /** 个性签名；留空时使用逐浪默认签名。 */
+    @Size(max = 255, message = "个性签名不能超过255个字符")
+    private String signature;
+
     @NotBlank(message = "密码不能为空")
     @Size(min = 8, max = 64, message = "密码长度须在8-64个字符")
     private String password;

@@ -6,6 +6,9 @@ export interface UserInfo {
   id: number
   username: string
   realName: string
+  nickname?: string
+  gender?: string
+  signature?: string
   roles: string[]
   permissions: string[]
 }

@@ -9,6 +9,9 @@ public class UserInfoVO {
     private Long id;
     private String username;
     private String realName;
+    private String nickname;
+    private String gender;
+    private String signature;
     private String studentId;
     private String phone;
     private String email;

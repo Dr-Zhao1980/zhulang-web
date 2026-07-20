@@ -11,7 +11,7 @@
 | JDK | 17+ |
 | Maven | 3.6+ |
 | Node.js | 18+ |
-| MariaDB / MySQL | 8.0+ |
+| MariaDB | 10.6+ |
 
 ### 一键部署
 
@@ -39,7 +39,7 @@ bash scripts/start.sh stop                      # 停止应用与隧道
 
 详见 [一键启动与WSL穿透指南.md](docs/一键启动与WSL穿透指南.md) 和 [Deployment.md](docs/Deployment.md)。
 
-当前 RC 验收基线：后端单元测试、部署后 API 冒烟、前端类型检查/生产构建和 V1–V12 数据库迁移均纳入自动验收。真实手机摄像头与实体标签打印仍需现场签收，详见验收报告。
+当前 RC 验收基线：后端单元测试、部署后 API 冒烟、前端类型检查/生产构建和 V1–V14 数据库迁移均纳入自动验收。真实手机摄像头与实体标签打印仍需现场签收，详见验收报告。
 
 ### 访问地址
 
@@ -80,12 +80,13 @@ zhulang/
 
 - **官网展示**：首页、逐浪介绍、活动风采、招新页
 - **权限体系**：三身份独立登录/注册入口 + 邀请码隔离 + JWT/RBAC
-- **活动管理**：创建活动、报名、名单查看
+- **活动管理**：创建活动、报名、多领队与成员名单管理
 - **装备租赁系统 v1**：二维码品类批量生成 → 贴码后绑定唯一实物 → 二维码/序列号定位当前装备后直接借出 → 再次定位后归还，以及维修、盘点和统计
 - **线路资料库**：线路信息维护与 GPX/KML/KMZ/GeoJSON 轨迹文件上传
 - **数据库归档**：`db-export` / `db-import` 一键导出导入，详见 [Database.md](docs/Database.md)
 - **财务系统**：活动预算、账单、审核、结算
-- **小程序助手**：助手会话、任务、随机分组、天使主人匹配
+- **逐浪小助手**：按活动管理队伍与任务、均衡随机分组、随机/性别天使主人、成员私密结果、XLSX 导出、Excel 转 Word
+- **人物贴与浪人图鉴**：成员资料、照片与逐人寄语自动保存、收集进度、DOCX + 照片 ZIP 导出
 - **模板中心**：占位符模板生成文件
 - **文件中心**：上传与下载
 
@@ -107,6 +108,7 @@ zhulang/
 | [二维码与身份系统使用指南.md](docs/二维码与身份系统使用指南.md) | 三身份认证与一物一码操作手册 |
 | [Architecture.md](docs/Architecture.md) | 架构说明 |
 | [API.md](docs/API.md) | API 接口文档 |
+| [逐浪小助手集成说明.md](docs/逐浪小助手集成说明.md) | 旧助手能力映射、权限边界、使用与验收说明 |
 | [Database.md](docs/Database.md) | **数据库使用指南**（连接、查询、备份归档） |
 | [Deployment.md](docs/Deployment.md) | 部署指南 |
 | [一键启动与WSL穿透指南.md](docs/一键启动与WSL穿透指南.md) | 交互控制台、运行模式、cpolar 与日志指南 |
@@ -118,7 +120,7 @@ zhulang/
 
 1. 阅读 [LowLevelDesignDocument.md](docs/LowLevelDesignDocument.md) 了解业务设计
 2. 按 [DevelopmentGuide.md](docs/DevelopmentGuide.md) 搭建本地环境
-3. 后端修改后执行 `mvn package`，前端修改后 Vite 热更新
+3. 后端修改后执行 `(cd backend && mvn verify)`，前端修改后执行 `(cd frontend && npm run build)`
 4. 提交前运行 `bash scripts/test-api.sh` 确认联调通过
 
 ## 许可证

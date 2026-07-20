@@ -6,11 +6,11 @@
 
 ## 1. 数据库在哪里
 
-逐浪平台使用 **MariaDB**（兼容 MySQL 8.0+），数据**不在项目代码目录里**，而是由 MariaDB 服务托管。
+逐浪平台使用 **MariaDB 10.6+**，数据**不在项目代码目录里**，而是由 MariaDB 服务托管。
 
 | 项目 | 值 |
 |------|-----|
-| 类型 | MariaDB / MySQL |
+| 类型 | MariaDB 10.6+ |
 | 主机 | `localhost`（仅服务器本机可直连） |
 | 端口 | `3306` |
 | 库名 | `zhulang` |
@@ -53,9 +53,12 @@ V8__disable_demo_users.sql                  # 禁用公开演示账号
 V9__enforce_one_active_qr_per_asset.sql     # 一件装备最多一个活动二维码
 V10__require_fresh_scan_for_equipment_return.sql # 归还必须重新定位
 V11__disable_seed_admin_without_bootstrap.sql     # 禁用固定种子管理员密码
+V12__separate_equipment_role_permissions.sql      # 装备三角色权限隔离
+V13__mini_helper_full_integration.sql             # 多领队与逐浪小助手完整集成
+V14__member_profiles_and_people_cards.sql         # 成员资料、领队申请与人物贴
 ```
 
-2026-07-17 的空库验收结果为 **11/11 个迁移成功，共 62 张表**。已经发布的迁移文件不得修改；后续结构变化应继续新增 `V12__...sql`。
+2026-07-20 已在 MariaDB 10.6 上完成空库及兼容脏数据验收：**V1–V14 全部迁移成功，共 65 张表**；重复助手会话会归并，已取消的领队成员关系会恢复为有效关系。已经发布的迁移文件不得修改；后续结构变化应继续新增 `V15__...sql`。
 
 ---
 
@@ -69,7 +72,7 @@ V11__disable_seed_admin_without_bootstrap.sql     # 禁用固定种子管理员�
 ssh 你的用户名@YOUR_SERVER_IP
 ```
 
-### 2.2 第二步：进入 MySQL 交互模式
+### 2.2 第二步：进入 MariaDB 交互模式
 
 **推荐方式**（会提示输入密码，密码为 `<DB_PASSWORD>`）：
 
@@ -172,16 +175,18 @@ LIMIT 5;"
 | 模块 | 主要表名 | 说明 |
 |------|----------|------|
 | 用户与权限 | `sys_user`, `sys_role`, `sys_permission`, `sys_user_role` | 账号、角色、权限 |
-| 活动 | `activity`, `activity_member` | 活动与报名 |
+| 活动 | `activity`, `activity_member`, `activity_leader` | 活动、报名与多领队 |
 | 装备 | `equipment_item`, `equipment_category`, `equipment_qr_code` | 装备台账与二维码 |
 | 租赁 | `equipment_rental_order`, `equipment_rental_order_item` | 借用订单与明细 |
 | 出库归还 | `equipment_handover_check`, `equipment_handover_check_item` | 扫码交接 |
 | 维修盘点 | `equipment_maintenance_record`, `equipment_inventory_task` | 维修与盘点 |
 | 财务 | `finance_budget`, `finance_bill` | 预算与账单 |
 | CMS | `cms_article`, `cms_banner`, `cms_page` | 官网内容 |
-| 审计 | `audit_log` | 操作审计 |
+| 小程序助手 | `mini_helper_session`, `mini_helper_task`, `mini_helper_group`, `mini_helper_pairing_batch` | 会话、任务、分组与配对 |
+| 人物贴 | `people_card_submission`, `people_card_message` | 本人投稿与逐人寄语 |
+| 审计 | `sys_audit_log`, `sys_login_log` | 操作与登录审计 |
 
-当前完整库为 **62 张表**，可用以下命令确认：
+当前 V1–V14 完整库为 **65 张表**，可用以下命令确认：
 
 ```bash
 bash scripts/deploy.sh verify-db
@@ -344,7 +349,7 @@ bash scripts/deploy.sh restart
    手工 `UPDATE` / `DELETE` 前务必先 `db-export`。
 
 4. **不要修改已执行的 Flyway 脚本**
-   已上线的 `V1`–`V11` 不要改内容；新变更请新增 `V12__xxx.sql`。
+   已上线的 `V1`–`V14` 不要改内容；新变更请新增 `V15__xxx.sql`。
 
 5. **3306 不要对公网开放**
    远程查询请用 SSH 或 SSH 隧道，避免数据库被扫描攻击。

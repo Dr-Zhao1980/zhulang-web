@@ -27,12 +27,14 @@ request.interceptors.request.use(config => {
 
 request.interceptors.response.use(
   response => {
+    // 文件下载接口返回原始响应，交由调用方读取文件名和 Blob。
+    if (response.config.responseType === 'blob') {
+      return response
+    }
     const res = response.data
     if (res.code !== 200) {
       if (res.code === 403) {
-        if (router.currentRoute.value.path !== '/member') {
-          router.replace('/member')
-        }
+        ElMessage.error(res.message || '没有执行此操作的权限')
         return Promise.reject(new Error('forbidden'))
       }
       ElMessage.error(res.message || '请求失败')
@@ -51,8 +53,8 @@ request.interceptors.response.use(
     if (status === 403) {
       if (raw.includes('CORS')) {
         ElMessage.error(msg || '跨域请求被拒绝，请联系管理员')
-      } else if (router.currentRoute.value.path !== '/member') {
-        router.replace('/member')
+      } else {
+        ElMessage.error(msg || '没有执行此操作的权限')
       }
     } else if (status === 401) {
       ElMessage.error(msg || '请先登录')

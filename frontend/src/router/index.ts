@@ -127,7 +127,12 @@ const router = createRouter({
         { path: 'template', name: 'template', component: () => import('@/views/template/Index.vue'), meta: { permissions: ['template:read'] } },
         { path: 'people-card', name: 'people-card', component: () => import('@/views/peoplecard/Index.vue'), meta: { permissions: ['peoplecard:read'] } },
         { path: 'mini-helper', name: 'mini-helper', component: () => import('@/views/minihelper/Index.vue'), meta: { permissions: ['minihelper:read'] } },
-        { path: 'mini-helper/dashboard', name: 'mini-helper-dashboard', component: () => import('@/views/minihelper/Dashboard.vue'), meta: { permissions: ['minihelper:read'] } },
+        {
+          path: 'mini-helper/dashboard',
+          name: 'mini-helper-dashboard',
+          redirect: to => ({ path: '/mini-helper', query: { ...to.query, tab: to.query.tab || 'tasks' } }),
+          meta: { permissions: ['minihelper:read'] }
+        },
         { path: 'workflow', name: 'workflow', component: () => import('@/views/workflow/Index.vue'), meta: { permissions: ['workflow:read'] } },
         { path: 'admin/cms', name: 'admin-cms', component: () => import('@/views/admin/Cms.vue'), meta: { permissions: ['cms:write'] } },
         { path: 'admin', name: 'admin', component: () => import('@/views/admin/Index.vue'), meta: { roles: ['ADMIN'] } },

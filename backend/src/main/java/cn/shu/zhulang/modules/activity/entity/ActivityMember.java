@@ -12,5 +12,8 @@ public class ActivityMember {
     private Long activityId;
     private Long userId;
     private String status;
+    private String gender;
+    private Long addedBy;
     private LocalDateTime registeredAt;
+    private LocalDateTime updatedAt;
 }

@@ -32,7 +32,7 @@ sudo mysql -e "
 
 Flyway 会在后端首次启动时自动执行数据库迁移。
 
-> 数据库连接、进入 MySQL 查询、备份归档等完整说明见 **[Database.md](Database.md)**。
+> 数据库连接、进入 MariaDB 查询、备份归档等完整说明见 **[Database.md](Database.md)**。
 
 ### 2.3 快速进入数据库
 

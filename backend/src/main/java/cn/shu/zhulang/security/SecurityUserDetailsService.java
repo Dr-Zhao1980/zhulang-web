@@ -46,7 +46,9 @@ public class SecurityUserDetailsService implements UserDetailsService {
         }
         boolean enabled = user.getStatus() != null && user.getStatus() == 1;
         return new LoginUser(user.getId(), user.getUsername(), user.getPasswordHash(),
-                user.getRealName(), enabled, roleCodes, permissions);
+                user.getRealName(), user.getNickname(), user.getGender(), user.getSignature(),
+                user.getStudentId(), user.getPhone(), user.getEmail(), user.getAvatarUrl(),
+                enabled, roleCodes, permissions);
     }
 
     public LoginUser loadUserById(Long userId) {

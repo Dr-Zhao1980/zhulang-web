@@ -137,6 +137,13 @@ public class AuthService {
         vo.setId(loginUser.getUserId());
         vo.setUsername(loginUser.getUsername());
         vo.setRealName(loginUser.getRealName());
+        vo.setNickname(loginUser.getNickname());
+        vo.setGender(loginUser.getGender());
+        vo.setSignature(loginUser.getSignature());
+        vo.setStudentId(loginUser.getStudentId());
+        vo.setPhone(loginUser.getPhone());
+        vo.setEmail(loginUser.getEmail());
+        vo.setAvatarUrl(loginUser.getAvatarUrl());
         vo.setRoles(loginUser.getRoles());
         vo.setPermissions(new ArrayList<>(loginUser.getPermissions()));
         return vo;
